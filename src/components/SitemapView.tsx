@@ -32,9 +32,54 @@ export const SitemapView: React.FC<SitemapViewProps> = ({ onNavigate }) => {
               <a 
                 href="/" 
                 onClick={(e) => { e.preventDefault(); onNavigate('home'); }} 
+                className="hover:text-[#9E472A] transition-colors font-semibold text-[#1C1C1C]"
+              >
+                • Store Home (Fashion, Fabrics &amp; Outfits)
+              </a>
+            </li>
+            <li>
+              <a 
+                href="/men" 
+                onClick={(e) => { e.preventDefault(); onNavigate('men'); }} 
                 className="hover:text-[#9E472A] transition-colors"
               >
-                • Home
+                • Men&apos;s Outfits
+              </a>
+            </li>
+            <li>
+              <a 
+                href="/women" 
+                onClick={(e) => { e.preventDefault(); onNavigate('women'); }} 
+                className="hover:text-[#9E472A] transition-colors"
+              >
+                • Women&apos;s Fashion
+              </a>
+            </li>
+            <li>
+              <a 
+                href="/children" 
+                onClick={(e) => { e.preventDefault(); onNavigate('children'); }} 
+                className="hover:text-[#9E472A] transition-colors"
+              >
+                • Children&apos;s Apparel
+              </a>
+            </li>
+            <li>
+              <a 
+                href="/fabric-guides" 
+                onClick={(e) => { e.preventDefault(); onNavigate('fabric-guides'); }} 
+                className="hover:text-[#9E472A] transition-colors font-semibold text-[#9E472A]"
+              >
+                • Fabric Guides Showcase Hub
+              </a>
+            </li>
+            <li>
+              <a 
+                href="/affiliate-disclosure" 
+                onClick={(e) => { e.preventDefault(); onNavigate('affiliate-disclosure'); }} 
+                className="hover:text-[#9E472A] transition-colors"
+              >
+                • Affiliate Disclosure
               </a>
             </li>
             <li>

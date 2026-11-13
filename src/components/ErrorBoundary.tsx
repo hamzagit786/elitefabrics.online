@@ -27,20 +27,32 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-[#FAF8F5] text-[#1C1C1C] flex flex-col items-center justify-center p-6 text-center">
-          <div className="max-w-md bg-white border border-[#E6E0D7] rounded-xl p-8 shadow-sm">
-            <h1 className="font-serif text-2xl font-bold text-[#1C1C1C] mb-3">Elite Fabrics</h1>
-            <p className="text-sm text-[#6B655C] mb-6">
-              An unexpected error occurred while loading this view. You can reload the page to continue exploring our textile guides.
+          <div className="max-w-md w-full bg-white border border-[#E6E0D7] rounded-xl p-8 shadow-sm">
+            <h1 className="font-serif-heading text-2xl font-bold text-[#1C1C1C] mb-3">
+              Elite Fabrics
+            </h1>
+            <p className="text-sm text-[#6B655C] mb-6 leading-relaxed">
+              An unexpected error occurred while loading this page. You can return to the storefront or reload to continue browsing outfits and fabric guides.
             </p>
-            <button
-              onClick={() => {
-                window.location.hash = '#home';
-                window.location.reload();
-              }}
-              className="px-5 py-2.5 bg-[#9E472A] text-white text-sm font-semibold rounded-lg hover:bg-[#853B22] transition-colors"
-            >
-              Reload Elite Fabrics
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  window.history.pushState(null, '', '/');
+                  window.location.reload();
+                }}
+                className="px-5 py-2.5 bg-[#1C1C1C] hover:bg-[#9E472A] text-white text-sm font-semibold rounded-md transition-colors cursor-pointer"
+              >
+                Return to Home
+              </button>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-5 py-2.5 bg-[#FAF8F5] hover:bg-[#EFE9DF] text-[#1C1C1C] border border-[#D4CCC0] text-sm font-semibold rounded-md transition-colors cursor-pointer"
+              >
+                Reload Page
+              </button>
+            </div>
           </div>
         </div>
       );

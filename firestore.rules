@@ -1,0 +1,231 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Reusable Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isEmailVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'hsiddique0321@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isEmailVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 2 && slug.size() <= 160 && slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+    }
+
+    function isValidAffiliateUrl(url) {
+      return url is string && url.size() <= 1000 && (
+        url == '' || url.matches('^https://.+')
+      );
+    }
+
+    function isValidImageString(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val == '' ||
+        val.matches('^https://.+') ||
+        val.matches('^data:image/(jpeg|jpg|png|webp|avif);base64,.+')
+      );
+    }
+
+    function isValidStringArray(arr, maxItems, maxItemLen) {
+      return arr is list && arr.size() <= maxItems && (
+        arr.size() == 0 ||
+        (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= maxItemLen)
+      );
+    }
+
+    function isValidProductKeys(data) {
+      return data.keys().hasAll([
+        'id', 'slug', 'name', 'category', 'collectionTag', 'description', 'fabricNote',
+        'colors', 'sizes', 'currency', 'regularPrice', 'salePrice', 'discountPercent',
+        'affiliateUrl', 'availability', 'primaryImage', 'imageCount',
+        'published', 'featured', 'newArrival', 'seoTitle', 'metaDescription',
+        'ownerUid', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'slug', 'name', 'category', 'collectionTag', 'description', 'fabricNote',
+        'colors', 'sizes', 'currency', 'regularPrice', 'salePrice', 'discountPercent',
+        'affiliateUrl', 'availability', 'primaryImage', 'imageCount',
+        'published', 'featured', 'newArrival', 'seoTitle', 'metaDescription',
+        'ownerUid', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidProduct(data, productId) {
+      return isValidProductKeys(data) &&
+        data.id == productId &&
+        isValidId(data.id) &&
+        isValidSlug(data.slug) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 160 &&
+        data.category in ['men', 'women', 'children'] &&
+        data.collectionTag is string && data.collectionTag.size() <= 80 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 8000 &&
+        data.fabricNote is string && data.fabricNote.size() <= 600 &&
+        isValidStringArray(data.colors, 20, 60) &&
+        isValidStringArray(data.sizes, 20, 40) &&
+        data.currency in ['USD', 'GBP', 'CAD', 'EUR', 'PKR', 'INR'] &&
+        data.regularPrice is number && data.regularPrice > 0 && data.regularPrice <= 10000000 &&
+        data.salePrice is number && data.salePrice > 0 && data.salePrice <= data.regularPrice &&
+        data.discountPercent is int && data.discountPercent >= 0 && data.discountPercent <= 99 &&
+        (data.salePrice < data.regularPrice || data.discountPercent == 0) &&
+        isValidAffiliateUrl(data.affiliateUrl) &&
+        data.availability in ['in_stock', 'out_of_stock', 'check_amazon'] &&
+        isValidImageString(data.primaryImage, 220000) &&
+        data.imageCount is int && data.imageCount >= 0 && data.imageCount <= 12 &&
+        data.published is bool &&
+        data.featured is bool &&
+        data.newArrival is bool &&
+        data.seoTitle is string && data.seoTitle.size() <= 160 &&
+        data.metaDescription is string && data.metaDescription.size() <= 320 &&
+        isValidId(data.ownerUid);
+    }
+
+    function isValidProductImageKeys(data) {
+      return data.keys().hasAll([
+        'id', 'productId', 'published', 'order', 'isPrimary', 'sourceType', 'url', 'alt', 'ownerUid', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'productId', 'published', 'order', 'isPrimary', 'sourceType', 'url', 'alt', 'ownerUid', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidProductImage(data, productId, imageId) {
+      return isValidProductImageKeys(data) &&
+        data.id == imageId &&
+        isValidId(data.id) &&
+        data.productId == productId &&
+        isValidId(data.productId) &&
+        data.published is bool &&
+        data.order is int && data.order >= 0 && data.order <= 11 &&
+        data.isPrimary is bool &&
+        data.sourceType in ['upload', 'url'] &&
+        data.url is string && data.url.size() >= 10 && data.url.size() <= 450000 &&
+        isValidImageString(data.url, 450000) &&
+        data.alt is string && data.alt.size() <= 200 &&
+        isValidId(data.ownerUid);
+    }
+
+    // Collection: /admins/{adminId}
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isEmailVerified() && (
+        request.auth.uid == adminId || isBootstrappedAdmin()
+      );
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(adminId) &&
+        isBootstrappedAdmin() &&
+        incoming().keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'role', 'createdAt']) &&
+        incoming().uid == adminId &&
+        incoming().email is string && incoming().email.size() <= 160 &&
+        incoming().role in ['owner', 'admin'] &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(adminId) && isBootstrappedAdmin();
+    }
+
+    // Collection: /products/{productId}
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (
+        existing().published == true || isAdmin()
+      );
+
+      allow list: if resource.data.published == true || isBootstrappedAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(productId) &&
+        isValidProduct(incoming(), productId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(productId) &&
+        isValidProduct(incoming(), productId) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'slug', 'name', 'category', 'collectionTag', 'description', 'fabricNote',
+            'colors', 'sizes', 'currency', 'regularPrice', 'salePrice', 'discountPercent',
+            'affiliateUrl', 'availability', 'primaryImage', 'imageCount',
+            'published', 'featured', 'newArrival', 'seoTitle', 'metaDescription', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'published', 'featured', 'newArrival', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(productId) && isAdmin();
+
+      // Subcollection: /products/{productId}/images/{imageId}
+      match /images/{imageId} {
+        allow get: if isValidId(productId) && isValidId(imageId) && (
+          get(/databases/$(database)/documents/products/$(productId)).data.published == true ||
+          isAdmin()
+        );
+
+        allow list: if resource.data.published == true || isBootstrappedAdmin();
+
+        allow create: if isSignedIn() &&
+          isValidId(productId) &&
+          isValidId(imageId) &&
+          isValidProductImage(incoming(), productId, imageId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isAdmin() &&
+          (
+            exists(/databases/$(database)/documents/products/$(productId)) ||
+            existsAfter(/databases/$(database)/documents/products/$(productId))
+          );
+
+        allow update: if isSignedIn() &&
+          isValidId(productId) &&
+          isValidId(imageId) &&
+          isValidProductImage(incoming(), productId, imageId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isAdmin() &&
+          exists(/databases/$(database)/documents/products/$(productId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'published', 'order', 'isPrimary', 'sourceType', 'url', 'alt', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(productId) && isValidId(imageId) && isAdmin();
+      }
+    }
+  }
+}

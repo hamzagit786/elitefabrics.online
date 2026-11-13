@@ -13,7 +13,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#FAF4EB] border border-[#EADBCA] text-[#9E472A] rounded-full text-xs font-semibold uppercase tracking-wider">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Non-Commercial Educational Resource</span>
+            <span>Curated Apparel &amp; Textile Knowledge Platform</span>
           </div>
           <span className="text-xs text-[#7A7266] font-mono">
             Maintained by Hamza Siddique &amp; Research Contributors
@@ -23,26 +23,26 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
           About Elite Fabrics
         </h1>
         <p className="text-base sm:text-lg text-[#5E574D] leading-relaxed max-w-2xl">
-          An independent, open-access educational encyclopedia and textile engineering utility suite dedicated to fabric science, weaving heritage, and garment care.
+          An international fashion and outfits curation storefront paired with an independent, open-access textile encyclopedia and garment engineering utility suite.
         </p>
       </div>
 
       {/* Main Purpose Card */}
       <section className="bg-white border border-[#E6E0D7] rounded-xl p-6 sm:p-8 space-y-5 text-sm text-[#4A453E] leading-relaxed">
         <h2 className="text-2xl font-serif-heading font-bold text-[#1C1C1C]">
-          Our Educational Mission
+          Our Educational Mission &amp; Apparel Curation
         </h2>
         <p>
-          Elite Fabrics was founded to address a persistent void in the textile world: most fabric information published on the web is either commercial marketing copy designed to sell clothing, or dense technical papers hidden behind expensive academic paywalls.
+          Elite Fabrics was founded to address a persistent void in clothing and textile discovery: most fabric information published on the web is either vague retail marketing copy or dense technical literature hidden behind academic paywalls.
         </p>
         <p>
-          Our mission is to translate complex textile engineering principles—such as yarn numbering systems (Cotton Ne, Tex, Denier), dimensional relaxation shrinkage, warp vs. weft tension, and area density (GSM)—into straightforward, actionable English for home sewists, fashion students, quilters, and conscious consumers.
+          Today, Elite Fabrics serves two complementary purposes: curated men&apos;s, women&apos;s, and children&apos;s fashion recommendations linked to verified retail listings on Amazon, and our complete independent textile library covering yarn numbering systems (Cotton Ne, Tex, Denier), relaxation shrinkage, weave structures, and area density (GSM).
         </p>
         <div className="p-4 bg-[#FAF8F5] border border-[#E8E2D9] rounded-lg text-xs space-y-1.5 text-[#524B42]">
-          <strong className="text-[#1C1C1C] block text-sm">Our Core Non-Commercial Commitments:</strong>
-          <div>• <strong>100% Free &amp; Non-Commercial:</strong> We do not sell textiles, clothing, or sewing machinery. We do not operate an e-commerce storefront or dropshipping operation.</div>
-          <div>• <strong>No Sponsored Reviews:</strong> We do not accept paid manufacturer endorsements, sponsored textile reviews, or commercial ranking placements.</div>
-          <div>• <strong>Standards-Grounded Data:</strong> Our formulas, measurement tools, and fabric profiles are synthesized directly from published testing standards from <strong>ASTM International</strong>, <strong>ISO</strong>, <strong>AATCC</strong>, and the <strong>USDA Cotton Standards</strong>.</div>
+          <strong className="text-[#1C1C1C] block text-sm">Our Core Transparency &amp; Quality Commitments:</strong>
+          <div>• <strong>Open-Access Textile Library:</strong> All 38+ fabric profiles, 69+ articles, 20 comparisons, and 12 textile calculators remain completely free to use with no paywalls.</div>
+          <div>• <strong>Amazon Associates Participation:</strong> As an Amazon Associate, Elite Fabrics earns from qualifying purchases completed through outbound &ldquo;Shop Now&rdquo; links—without adding any extra cost to visitors. We do not operate an on-site payment checkout.</div>
+          <div>• <strong>Editorially Independent Research:</strong> Our textile ratings, shrinkage formulas, and fiber profiles are grounded in published testing standards from <strong>ASTM International</strong>, <strong>ISO</strong>, <strong>AATCC</strong>, and the <strong>USDA Cotton Standards</strong>, strictly separated from affiliate storefront curation.</div>
         </div>
       </section>
 

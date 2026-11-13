@@ -34,7 +34,7 @@ export const PrivacyPolicyView: React.FC<PolicyViewProps> = ({ onNavigate }) => 
             At <strong>Elite Fabrics</strong> ("we", "us", or "our"), accessible from <strong>https://elitefabrics.online/</strong>, we respect your privacy and are committed to protecting the personal information you share with us. This Privacy Policy explains what information we collect, how it is used, and the choices you have concerning your data.
           </p>
           <p>
-            Elite Fabrics is an independent fabric and textile educational blog. We do not sell goods or services, operate an ecommerce store, or collect payment details.
+            Elite Fabrics operates both a curated fashion and outfits storefront (participating in the Amazon Services LLC Associates Program) and an independent textile knowledge library. We do not process direct on-site checkouts or collect payment card details—purchases made via outbound &ldquo;Shop Now&rdquo; links occur directly on Amazon.
           </p>
         </section>
 

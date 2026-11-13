@@ -22,7 +22,10 @@ interface BlogViewProps {
 
 export const BlogView: React.FC<BlogViewProps> = ({ onNavigate }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('q') || '';
+  });
 
   const categories = [
     'All',
@@ -257,7 +260,7 @@ export const BlogView: React.FC<BlogViewProps> = ({ onNavigate }) => {
         <div>
           <span className="text-xs font-bold text-[#1C1C1C] block">Editorial Independence Guarantee</span>
           <p className="text-xs text-[#6E6659] mt-0.5">
-            Every guide is produced for educational insight. We do not sell fabrics or accept paid product placements.
+            Every guide is produced independently for textile education—completely separate from curated affiliate links and display ads.
           </p>
         </div>
         <div className="flex gap-2 shrink-0">

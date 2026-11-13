@@ -1,7 +1,18 @@
 import React, { useState, useEffect } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { auth } from './firebase';
+import { subscribePublishedProducts } from './services/productService';
+import { Product } from './types';
+
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { HomeView } from './components/HomeView';
+import { StoreHomeView } from './components/store/StoreHomeView';
+import { CategoryStoreView } from './components/store/CategoryStoreView';
+import { ProductDetailView } from './components/store/ProductDetailView';
+import { AdminDashboardView } from './components/admin/AdminDashboardView';
+import { AffiliateDisclosureView } from './components/AffiliateDisclosureView';
+
 import { FabricLibraryView } from './components/FabricLibraryView';
 import { FabricDetailView } from './components/FabricDetailView';
 import { ArticleView } from './components/ArticleView';
@@ -18,7 +29,7 @@ import { FabricCareView } from './components/FabricCareView';
 import { SearchModal } from './components/SearchModal';
 import { SavedArticlesDrawer, SavedItem } from './components/SavedArticlesDrawer';
 
-// New Pages: About, Contact, Blog, Policies, Sitemap & Cookie Banner
+// Info, Blog, Policies, Sitemap & Cookie Banner
 import { AboutView } from './components/AboutView';
 import { ContactView } from './components/ContactView';
 import { BlogView } from './components/BlogView';
@@ -68,72 +79,138 @@ export function resolveRouteState(pathname: string, hash: string): ResolvedRoute
   if (raw) {
     hadHash = true;
   } else if (pathname && pathname !== '/') {
-    raw = pathname.replace(/^\//, '');
+    raw = pathname.replace(/^\//, '').replace(/\/+$/, '');
   }
 
-  if (!raw) {
-    return { view: 'home', slug: '', hadHash, canonicalPath: '/' };
+  if (!raw || raw === 'home') {
+    return { view: 'home', slug: '', hadHash: hadHash || raw === 'home', canonicalPath: '/' };
   }
 
   const parts = raw.split('/');
   const view = parts[0];
   const slug = parts[1] || '';
 
+  // Storefront Category Departments (/men, /women, /children)
+  if (view === 'men' || view === 'women' || view === 'children') {
+    if (slug) {
+      return { view: '404', slug: raw, hadHash, canonicalPath: `/${raw}` };
+    }
+    return {
+      view,
+      slug: '',
+      hadHash,
+      canonicalPath: `/${view}`,
+    };
+  }
+
+  // Individual Storefront Product Detail (/product/:slug)
+  if (view === 'product') {
+    if (slug) {
+      return {
+        view: 'product',
+        slug,
+        hadHash,
+        canonicalPath: `/product/${slug}`,
+      };
+    }
+    return {
+      view: '404',
+      slug: raw,
+      hadHash,
+      canonicalPath: '/product',
+    };
+  }
+
+  // Preserved Textile Hub Showcase (/fabric-guides)
+  if (view === 'fabric-guides') {
+    if (slug) {
+      return { view: '404', slug: raw, hadHash, canonicalPath: `/${raw}` };
+    }
+    return {
+      view: 'fabric-guides',
+      slug: '',
+      hadHash,
+      canonicalPath: '/fabric-guides',
+    };
+  }
+
+  // Affiliate & Amazon Associates Disclosure
+  if (view === 'affiliate-disclosure') {
+    return {
+      view: 'affiliate-disclosure',
+      slug: '',
+      hadHash,
+      canonicalPath: '/affiliate-disclosure',
+    };
+  }
+
+  // Restricted Admin Catalog Console
+  if (view === 'admin') {
+    return {
+      view: 'admin',
+      slug: '',
+      hadHash,
+      canonicalPath: '/admin',
+    };
+  }
+
   // Handle article routes: /articles or /articles/slug or /article/slug
   if (view === 'articles' || view === 'article') {
     if (slug) {
-      const articleMatch = ARTICLES.find(a => a.slug === slug);
+      const articleMatch = ARTICLES.find((a) => a.slug === slug);
       if (articleMatch) {
         return {
           view: 'article',
           slug,
           hadHash: hadHash || view === 'article',
-          canonicalPath: `/articles/${slug}`
+          canonicalPath: `/articles/${slug}`,
         };
       }
       // Cross-category fallback: check comparisons (e.g. /articles/cotton-vs-polyester)
       const reversedSlug = slug.includes('-vs-') ? slug.split('-vs-').reverse().join('-vs-') : '';
-      const compMatch = FABRIC_COMPARISONS.find(c => c.slug === slug || (reversedSlug && c.slug === reversedSlug));
+      const compMatch = FABRIC_COMPARISONS.find(
+        (c) => c.slug === slug || (reversedSlug && c.slug === reversedSlug)
+      );
       if (compMatch) {
         return {
           view: 'comparison',
           slug: compMatch.slug,
           hadHash: true,
-          canonicalPath: `/comparison/${compMatch.slug}`
+          canonicalPath: `/comparison/${compMatch.slug}`,
         };
       }
       // Cross-category fallback: check fabrics
-      const fabricMatch = FABRICS.find(f => f.slug === slug);
+      const fabricMatch = FABRICS.find((f) => f.slug === slug);
       if (fabricMatch) {
         return {
           view: 'fabric',
           slug: fabricMatch.slug,
           hadHash: true,
-          canonicalPath: `/fabric/${fabricMatch.slug}`
+          canonicalPath: `/fabric/${fabricMatch.slug}`,
         };
       }
       // Cross-category fallback: check tools
-      const toolMatch = FABRIC_TOOLS.find(t => t.slug === slug);
+      const toolMatch = FABRIC_TOOLS.find((t) => t.slug === slug);
       if (toolMatch) {
         return {
           view: 'tools',
           slug: toolMatch.slug,
           hadHash: true,
-          canonicalPath: `/tools/${toolMatch.slug}`
+          canonicalPath: `/tools/${toolMatch.slug}`,
         };
       }
       return {
         view: '404',
         slug,
         hadHash,
-        canonicalPath: `/articles/${slug}`
+        canonicalPath: `/articles/${slug}`,
       };
     }
     return {
       view: 'blog',
       slug: '',
       hadHash: hadHash || view === 'article',
-      canonicalPath: '/articles'
+      canonicalPath: '/articles',
     };
   }
 
@@ -141,37 +218,37 @@ export function resolveRouteState(pathname: string, hash: string): ResolvedRoute
   if (view === 'fabric' || view === 'fabric-types' || view === 'fabrics') {
     const normalizedSlug = slug === 'banarasi' ? 'banarsi' : slug;
     if (normalizedSlug) {
-      const fabricMatch = FABRICS.find(f => f.slug === normalizedSlug);
+      const fabricMatch = FABRICS.find((f) => f.slug === normalizedSlug);
       if (fabricMatch) {
         return {
           view: 'fabric',
           slug: fabricMatch.slug,
           hadHash: hadHash || view !== 'fabric' || slug !== fabricMatch.slug,
-          canonicalPath: `/fabric/${fabricMatch.slug}`
+          canonicalPath: `/fabric/${fabricMatch.slug}`,
         };
       }
       // Cross-category fallback: check articles
-      const articleMatch = ARTICLES.find(a => a.slug === normalizedSlug);
+      const articleMatch = ARTICLES.find((a) => a.slug === normalizedSlug);
       if (articleMatch) {
         return {
           view: 'article',
           slug: articleMatch.slug,
           hadHash: true,
-          canonicalPath: `/articles/${articleMatch.slug}`
+          canonicalPath: `/articles/${articleMatch.slug}`,
         };
       }
       return {
         view: '404',
         slug,
         hadHash,
-        canonicalPath: `/fabric/${slug}`
+        canonicalPath: `/fabric/${slug}`,
       };
     }
     return {
       view: 'fabrics',
       slug: '',
       hadHash: hadHash || view !== 'fabrics',
-      canonicalPath: '/fabrics'
+      canonicalPath: '/fabrics',
     };
   }
 
@@ -179,37 +256,39 @@ export function resolveRouteState(pathname: string, hash: string): ResolvedRoute
   if (view === 'comparison' || view === 'comparisons') {
     if (slug) {
       const reversedSlug = slug.includes('-vs-') ? slug.split('-vs-').reverse().join('-vs-') : '';
-      const compMatch = FABRIC_COMPARISONS.find(c => c.slug === slug || (reversedSlug && c.slug === reversedSlug));
+      const compMatch = FABRIC_COMPARISONS.find(
+        (c) => c.slug === slug || (reversedSlug && c.slug === reversedSlug)
+      );
       if (compMatch) {
         return {
           view: 'comparison',
           slug: compMatch.slug,
           hadHash: hadHash || view !== 'comparison' || slug !== compMatch.slug,
-          canonicalPath: `/comparison/${compMatch.slug}`
+          canonicalPath: `/comparison/${compMatch.slug}`,
         };
       }
       // Cross-category fallback: check articles
-      const articleMatch = ARTICLES.find(a => a.slug === slug);
+      const articleMatch = ARTICLES.find((a) => a.slug === slug);
       if (articleMatch) {
         return {
           view: 'article',
           slug: articleMatch.slug,
           hadHash: true,
-          canonicalPath: `/articles/${articleMatch.slug}`
+          canonicalPath: `/articles/${articleMatch.slug}`,
         };
       }
       return {
         view: '404',
         slug,
         hadHash,
-        canonicalPath: `/comparison/${slug}`
+        canonicalPath: `/comparison/${slug}`,
       };
     }
     return {
       view: 'comparisons',
       slug: '',
       hadHash: hadHash || view !== 'comparisons',
-      canonicalPath: '/comparisons'
+      canonicalPath: '/comparisons',
     };
   }
 
@@ -217,81 +296,80 @@ export function resolveRouteState(pathname: string, hash: string): ResolvedRoute
   if (view === 'tools' || view === 'tool') {
     if (slug) {
       const normalizedSlug = slug === 'gsm-calculator' ? 'fabric-gsm-calculator' : slug;
-      const toolMatch = FABRIC_TOOLS.find(t => t.slug === normalizedSlug);
+      const toolMatch = FABRIC_TOOLS.find((t) => t.slug === normalizedSlug);
       if (toolMatch) {
         return {
           view: 'tools',
           slug: toolMatch.slug,
           hadHash: hadHash || view === 'tool' || slug !== toolMatch.slug,
-          canonicalPath: `/tools/${toolMatch.slug}`
+          canonicalPath: `/tools/${toolMatch.slug}`,
         };
       }
       // Cross-category fallback: check articles
-      const articleMatch = ARTICLES.find(a => a.slug === slug);
+      const articleMatch = ARTICLES.find((a) => a.slug === slug);
       if (articleMatch) {
         return {
           view: 'article',
           slug: articleMatch.slug,
           hadHash: true,
-          canonicalPath: `/articles/${articleMatch.slug}`
+          canonicalPath: `/articles/${articleMatch.slug}`,
         };
       }
       return {
         view: '404',
         slug,
         hadHash,
-        canonicalPath: `/tools/${slug}`
+        canonicalPath: `/tools/${slug}`,
       };
     }
     return {
       view: 'tools',
       slug: '',
       hadHash: hadHash || view === 'tool',
-      canonicalPath: '/tools'
+      canonicalPath: '/tools',
     };
   }
 
   // Guide aliases
   if (view === 'guide' || view === 'guides') {
     if (slug) {
-      const isArticle = ARTICLES.some(a => a.slug === slug);
+      const isArticle = ARTICLES.some((a) => a.slug === slug);
       if (isArticle) {
         return {
           view: 'article',
           slug,
           hadHash: true,
-          canonicalPath: `/articles/${slug}`
+          canonicalPath: `/articles/${slug}`,
         };
       }
       return {
         view: 'beginner',
         slug,
         hadHash: true,
-        canonicalPath: '/beginner'
+        canonicalPath: '/beginner',
       };
     }
     return {
       view: 'blog',
       slug: '',
       hadHash: true,
-      canonicalPath: '/articles'
+      canonicalPath: '/articles',
     };
   }
 
   // Direct tool routing aliases like /fabric-gsm-calculator or /gsm-calculator
   const normalizedDirectSlug = view === 'gsm-calculator' ? 'fabric-gsm-calculator' : view;
-  const directToolMatch = FABRIC_TOOLS.find(t => t.slug === normalizedDirectSlug);
+  const directToolMatch = FABRIC_TOOLS.find((t) => t.slug === normalizedDirectSlug);
   if (directToolMatch) {
     return {
       view: 'tools',
       slug: directToolMatch.slug,
       hadHash: true,
-      canonicalPath: `/tools/${directToolMatch.slug}`
+      canonicalPath: `/tools/${directToolMatch.slug}`,
     };
   }
 
   const validViews = [
-    'home',
     'about',
     'contact',
     'blog',
@@ -313,6 +391,10 @@ export function resolveRouteState(pathname: string, hash: string): ResolvedRoute
     'trending',
     'care',
     'tools',
+    'fabric-finder',
+    'quiz',
+    'care-symbols',
+    'care-symbol-guide',
     'privacy-policy',
     'terms',
     'disclaimer',
@@ -322,16 +404,16 @@ export function resolveRouteState(pathname: string, hash: string): ResolvedRoute
     'advertising-policy',
     'partnerships',
     'advertise',
-    'sitemap'
+    'sitemap',
   ];
 
   if (validViews.includes(view)) {
-    const canonicalView = (view === 'blog' || view === 'articles') ? 'articles' : view;
+    const canonicalView = view === 'blog' || view === 'articles' ? 'articles' : view;
     return {
-      view: (view === 'articles' || view === 'blog') ? 'blog' : view,
+      view: view === 'articles' || view === 'blog' ? 'blog' : view,
       slug,
       hadHash,
-      canonicalPath: slug ? `/${canonicalView}/${slug}` : `/${canonicalView}`
+      canonicalPath: slug ? `/${canonicalView}/${slug}` : `/${canonicalView}`,
     };
   }
 
@@ -339,7 +421,7 @@ export function resolveRouteState(pathname: string, hash: string): ResolvedRoute
     view: '404',
     slug: raw,
     hadHash,
-    canonicalPath: `/${raw}`
+    canonicalPath: `/${raw}`,
   };
 }
 
@@ -352,6 +434,15 @@ export default function App() {
     if (typeof window === 'undefined') return '';
     return resolveRouteState(window.location.pathname, window.location.hash).slug;
   });
+
+  // Live Published Storefront Products from Firestore
+  const [publishedProducts, setPublishedProducts] = useState<Product[]>([]);
+  const [isLoadingProducts, setIsLoadingProducts] = useState<boolean>(true);
+
+  // Firebase Admin Authentication Session
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(false);
+
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSavedDrawerOpen, setIsSavedDrawerOpen] = useState(false);
   const [savedItems, setSavedItems] = useState<SavedItem[]>(() => {
@@ -363,12 +454,36 @@ export default function App() {
     }
   });
 
-  // Save to LocalStorage
+  // Subscribe to Firebase Authentication State
+  useEffect(() => {
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      setAuthUser(user);
+      setAuthReady(true);
+    });
+    return () => unsubscribeAuth();
+  }, []);
+
+  // Subscribe to Published Storefront Catalog (real-time Firestore updates)
+  useEffect(() => {
+    setIsLoadingProducts(true);
+    const unsubscribeCatalog = subscribePublishedProducts(
+      (products) => {
+        setPublishedProducts(products);
+        setIsLoadingProducts(false);
+      },
+      () => {
+        setIsLoadingProducts(false);
+      }
+    );
+    return () => unsubscribeCatalog();
+  }, []);
+
+  // Save Bookmarks to LocalStorage
   useEffect(() => {
     try {
       localStorage.setItem('elitefabrics_saved', JSON.stringify(savedItems));
     } catch {
-      // ignore
+      // ignore storage quota errors
     }
   }, [savedItems]);
 
@@ -397,82 +512,220 @@ export default function App() {
   useEffect(() => {
     const baseUrl = 'https://elitefabrics.online';
 
+    // Product detail route manages its own dynamic SEO once resolved
+    if (currentView === 'product') {
+      if (currentSlug && !publishedProducts.some((p) => p.slug === currentSlug) && isLoadingProducts) {
+        updateDocumentSEO({
+          title: 'Product Details | Elite Fabrics',
+          description: 'Explore curated fashion details and material specifications at Elite Fabrics.',
+          canonicalUrl: `${baseUrl}/product/${currentSlug}`,
+        });
+      }
+      return;
+    }
+
     if (currentView === 'home') {
       updateDocumentSEO({
-        title: 'Fabric Types Guide & Textile Library | Elite Fabrics',
-        description: 'Explore our fabric types guide, textile guide, and fabric information library. Master material comparisons, weave structures, and garment care instructions.',
+        title: 'Elite Fabrics – Fashion, Fabrics & Outfits',
+        description:
+          "Explore curated men's, women's, and children's fashion and outfits at Elite Fabrics, paired with our complete textile encyclopedia, fabric comparisons, and GSM calculators.",
         canonicalUrl: `${baseUrl}/`,
         schema: [
           {
             '@type': 'WebSite',
             '@id': `${baseUrl}/#website`,
-            'name': 'Elite Fabrics',
-            'url': `${baseUrl}/`,
-            'description': 'Explore our fabric types guide, textile guide, and fabric information library. Master material comparisons, weave structures, and garment care instructions.',
-            'publisher': { '@id': `${baseUrl}/#organization` },
-            'potentialAction': {
+            name: 'Elite Fabrics',
+            url: `${baseUrl}/`,
+            description:
+              "Curated men's, women's, and children's fashion and outfits alongside an independent textile information encyclopedia, fabric comparisons, and GSM calculators.",
+            publisher: { '@id': `${baseUrl}/#organization` },
+            potentialAction: {
               '@type': 'SearchAction',
-              'target': `${baseUrl}/articles?q={search_term_string}`,
-              'query-input': 'required name=search_term_string'
+              target: `${baseUrl}/articles?q={search_term_string}`,
+              'query-input': 'required name=search_term_string',
             },
-            'inLanguage': 'en-US'
+            inLanguage: 'en-US',
           },
           {
             '@type': 'Organization',
             '@id': `${baseUrl}/#organization`,
-            'name': 'Elite Fabrics',
-            'url': `${baseUrl}/`,
-            'logo': `${baseUrl}/favicon.svg`,
-            'description': 'An independent, non-commercial fabric and textile information website providing practical guides on fibers, weaves, and garment care.'
-          }
-        ]
+            name: 'Elite Fabrics',
+            url: `${baseUrl}/`,
+            logo: `${baseUrl}/favicon.svg`,
+            description:
+              'Fashion, Fabrics & Outfits storefront and independent textile knowledge platform covering natural fibers, heritage weaves, and garment care.',
+          },
+          {
+            '@type': 'OnlineStore',
+            '@id': `${baseUrl}/#store`,
+            name: 'Elite Fabrics',
+            url: `${baseUrl}/`,
+            description:
+              "Curated apparel selections for Men's, Women's, and Children's departments paired with technical fabric knowledge.",
+          },
+        ],
+      });
+    } else if (currentView === 'men') {
+      updateDocumentSEO({
+        title: "Men's Outfits & Tailored Essentials | Elite Fabrics",
+        description:
+          "Shop curated men's outfits, linen shirting, breathable cotton shirts, trousers, and layered outerwear on Elite Fabrics.",
+        canonicalUrl: `${baseUrl}/men`,
+        schema: [
+          {
+            '@type': 'CollectionPage',
+            name: "Men's Outfits & Apparel",
+            description:
+              "Curated men's clothing and seasonal apparel grounded in breathable natural fabrics.",
+            url: `${baseUrl}/men`,
+            publisher: { '@type': 'Organization', name: 'Elite Fabrics', url: `${baseUrl}/` },
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}/` },
+              { '@type': 'ListItem', position: 2, name: 'Men', item: `${baseUrl}/men` },
+            ],
+          },
+        ],
+      });
+    } else if (currentView === 'women') {
+      updateDocumentSEO({
+        title: "Women's Fashion & Everyday Outfits | Elite Fabrics",
+        description:
+          "Explore curated women's outfits, cotton-silk dresses, linen tailoring, outerwear, and natural fabric silhouettes at Elite Fabrics.",
+        canonicalUrl: `${baseUrl}/women`,
+        schema: [
+          {
+            '@type': 'CollectionPage',
+            name: "Women's Fashion & Outfits",
+            description:
+              "Curated women's clothing and everyday seasonal apparel selected for fit and textile craft.",
+            url: `${baseUrl}/women`,
+            publisher: { '@type': 'Organization', name: 'Elite Fabrics', url: `${baseUrl}/` },
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}/` },
+              { '@type': 'ListItem', position: 2, name: 'Women', item: `${baseUrl}/women` },
+            ],
+          },
+        ],
+      });
+    } else if (currentView === 'children') {
+      updateDocumentSEO({
+        title: "Children's Natural Fiber Apparel | Elite Fabrics",
+        description:
+          "Browse soft breathable children's cotton outfits, chambray shirts, and comfortable everyday wear curated at Elite Fabrics.",
+        canonicalUrl: `${baseUrl}/children`,
+        schema: [
+          {
+            '@type': 'CollectionPage',
+            name: "Children's Apparel",
+            description:
+              "Soft natural-fiber outfits and comfortable everyday apparel for children.",
+            url: `${baseUrl}/children`,
+            publisher: { '@type': 'Organization', name: 'Elite Fabrics', url: `${baseUrl}/` },
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}/` },
+              { '@type': 'ListItem', position: 2, name: 'Children', item: `${baseUrl}/children` },
+            ],
+          },
+        ],
+      });
+    } else if (currentView === 'fabric-guides') {
+      updateDocumentSEO({
+        title: 'Fabric Guides & Textile Knowledge Hub | Elite Fabrics',
+        description:
+          'Explore our independent fabric types encyclopedia, textile comparisons, Pakistani weaving heritage, and 12 interactive fabric calculators.',
+        canonicalUrl: `${baseUrl}/fabric-guides`,
+        schema: [
+          {
+            '@type': 'CollectionPage',
+            name: 'Fabric Guides & Textile Knowledge Hub',
+            description:
+              'Complete library of fabric profiles, textile research articles, fiber comparisons, and interactive textile calculation utilities.',
+            url: `${baseUrl}/fabric-guides`,
+            publisher: { '@type': 'Organization', name: 'Elite Fabrics', url: `${baseUrl}/` },
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}/` },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: 'Fabric Guides',
+                item: `${baseUrl}/fabric-guides`,
+              },
+            ],
+          },
+        ],
+      });
+    } else if (currentView === 'affiliate-disclosure') {
+      updateDocumentSEO({
+        title: 'Affiliate & Amazon Associates Disclosure | Elite Fabrics',
+        description:
+          'Commercial transparency disclosure regarding Elite Fabrics participation in the Amazon Services LLC Associates Program and editorial independence.',
+        canonicalUrl: `${baseUrl}/affiliate-disclosure`,
+      });
+    } else if (currentView === 'admin') {
+      updateDocumentSEO({
+        title: 'Store Catalog Admin | Elite Fabrics',
+        description: 'Authorized store catalog administration console.',
+        canonicalUrl: `${baseUrl}/admin`,
+        noindex: true,
       });
     } else if (currentView === 'fabric' && currentSlug) {
-      const f = FABRICS.find(item => item.slug === currentSlug);
+      const f = FABRICS.find((item) => item.slug === currentSlug);
       if (f) {
         const pageUrl = `${baseUrl}/fabric/${f.slug}`;
         const schemas: any[] = [
           {
             '@type': 'TechArticle',
-            'headline': `${f.name} Fabric Guide: Characteristics, Uses & Care`,
-            'description': f.whatIsIt || f.description || `Comprehensive guide to ${f.name} fabric.`,
-            'author': { '@type': 'Organization', 'name': 'Elite Fabrics Editorial Team' },
-            'publisher': { '@type': 'Organization', 'name': 'Elite Fabrics', 'url': `${baseUrl}/` },
-            'mainEntityOfPage': pageUrl
+            headline: `${f.name} Fabric Guide: Characteristics, Uses & Care`,
+            description: f.whatIsIt || f.description || `Comprehensive guide to ${f.name} fabric.`,
+            author: { '@type': 'Organization', name: 'Elite Fabrics Editorial Team' },
+            publisher: { '@type': 'Organization', name: 'Elite Fabrics', url: `${baseUrl}/` },
+            mainEntityOfPage: pageUrl,
           },
           {
             '@type': 'DefinedTerm',
             '@id': `${pageUrl}#term`,
-            'name': `${f.name} Fabric`,
-            'description': f.whatIsIt || f.description || `Technical and structural guide to ${f.name} fabric.`,
-            'inDefinedTermSet': {
+            name: `${f.name} Fabric`,
+            description:
+              f.whatIsIt || f.description || `Technical and structural guide to ${f.name} fabric.`,
+            inDefinedTermSet: {
               '@type': 'DefinedTermSet',
-              'name': 'Elite Fabrics Textile Library',
-              'url': `${baseUrl}/fabrics`
-            }
+              name: 'Elite Fabrics Textile Library',
+              url: `${baseUrl}/fabrics`,
+            },
           },
           {
             '@type': 'BreadcrumbList',
-            'itemListElement': [
-              { '@type': 'ListItem', 'position': 1, 'name': 'Home', 'item': `${baseUrl}/` },
-              { '@type': 'ListItem', 'position': 2, 'name': 'Fabric Library', 'item': `${baseUrl}/fabrics` },
-              { '@type': 'ListItem', 'position': 3, 'name': f.name, 'item': pageUrl }
-            ]
-          }
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}/` },
+              { '@type': 'ListItem', position: 2, name: 'Fabric Library', item: `${baseUrl}/fabrics` },
+              { '@type': 'ListItem', position: 3, name: f.name, item: pageUrl },
+            ],
+          },
         ];
 
-        // Add FAQ schema ONLY if actual visible FAQs exist on this fabric
         if (f.faqs && f.faqs.length > 0) {
           schemas.push({
             '@type': 'FAQPage',
-            'mainEntity': f.faqs.map(faq => ({
+            mainEntity: f.faqs.map((faq) => ({
               '@type': 'Question',
-              'name': faq.question,
-              'acceptedAnswer': {
+              name: faq.question,
+              acceptedAnswer: {
                 '@type': 'Answer',
-                'text': faq.answer
-              }
-            }))
+                text: faq.answer,
+              },
+            })),
           });
         }
 
@@ -481,47 +734,46 @@ export default function App() {
           description: `Comprehensive ${f.name.toLowerCase()} fabric guide. Learn about ${f.name.toLowerCase()} fiber properties, breathability, durability, sewing uses, and garment care instructions.`,
           canonicalUrl: pageUrl,
           ogType: 'article',
-          schema: schemas
+          schema: schemas,
         });
       }
     } else if (currentView === 'article' && currentSlug) {
-      const a = ARTICLES.find(item => item.slug === currentSlug);
+      const a = ARTICLES.find((item) => item.slug === currentSlug);
       if (a) {
         const pageUrl = `${baseUrl}/articles/${a.slug}`;
         const schemas: any[] = [
           {
             '@type': 'Article',
-            'headline': a.title,
-            'description': a.metaDescription || a.excerpt,
-            'author': { '@type': 'Person', 'name': a.author.name },
-            'datePublished': a.publishDate,
-            'dateModified': a.updatedDate,
-            'image': a.featuredImage,
-            'publisher': { '@type': 'Organization', 'name': 'Elite Fabrics', 'url': `${baseUrl}/` },
-            'mainEntityOfPage': pageUrl
+            headline: a.title,
+            description: a.metaDescription || a.excerpt,
+            author: { '@type': 'Person', name: a.author.name },
+            datePublished: a.publishDate,
+            dateModified: a.updatedDate,
+            image: a.featuredImage,
+            publisher: { '@type': 'Organization', name: 'Elite Fabrics', url: `${baseUrl}/` },
+            mainEntityOfPage: pageUrl,
           },
           {
             '@type': 'BreadcrumbList',
-            'itemListElement': [
-              { '@type': 'ListItem', 'position': 1, 'name': 'Home', 'item': `${baseUrl}/` },
-              { '@type': 'ListItem', 'position': 2, 'name': 'Articles', 'item': `${baseUrl}/articles` },
-              { '@type': 'ListItem', 'position': 3, 'name': a.title, 'item': pageUrl }
-            ]
-          }
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}/` },
+              { '@type': 'ListItem', position: 2, name: 'Articles', item: `${baseUrl}/articles` },
+              { '@type': 'ListItem', position: 3, name: a.title, item: pageUrl },
+            ],
+          },
         ];
 
-        // Add FAQ schema ONLY if genuine visible FAQs exist
         if (a.faqs && a.faqs.length > 0) {
           schemas.push({
             '@type': 'FAQPage',
-            'mainEntity': a.faqs.map(faq => ({
+            mainEntity: a.faqs.map((faq) => ({
               '@type': 'Question',
-              'name': faq.question,
-              'acceptedAnswer': {
+              name: faq.question,
+              acceptedAnswer: {
                 '@type': 'Answer',
-                'text': faq.answer
-              }
-            }))
+                text: faq.answer,
+              },
+            })),
           });
         }
 
@@ -534,45 +786,50 @@ export default function App() {
           publishedTime: a.publishDate,
           modifiedTime: a.updatedDate,
           authorName: a.author.name,
-          schema: schemas
+          schema: schemas,
         });
       }
     } else if (currentView === 'comparison' || currentView === 'comparisons') {
-      const c = currentSlug ? FABRIC_COMPARISONS.find(item => item.slug === currentSlug) : null;
+      const c = currentSlug ? FABRIC_COMPARISONS.find((item) => item.slug === currentSlug) : null;
       if (c) {
         const pageUrl = `${baseUrl}/comparison/${c.slug}`;
         const schemas: any[] = [
           {
             '@type': 'Article',
-            'headline': c.title,
-            'description': c.overview,
-            'author': { '@type': 'Organization', 'name': c.author || 'Elite Fabrics Team' },
-            'datePublished': c.publishDate || '2026-01-01',
-            'dateModified': c.updatedDate || '2026-09-01',
-            'publisher': { '@type': 'Organization', 'name': 'Elite Fabrics', 'url': `${baseUrl}/` },
-            'mainEntityOfPage': pageUrl
+            headline: c.title,
+            description: c.overview,
+            author: { '@type': 'Organization', name: c.author || 'Elite Fabrics Team' },
+            datePublished: c.publishDate || '2026-01-01',
+            dateModified: c.updatedDate || '2026-09-01',
+            publisher: { '@type': 'Organization', name: 'Elite Fabrics', url: `${baseUrl}/` },
+            mainEntityOfPage: pageUrl,
           },
           {
             '@type': 'BreadcrumbList',
-            'itemListElement': [
-              { '@type': 'ListItem', 'position': 1, 'name': 'Home', 'item': `${baseUrl}/` },
-              { '@type': 'ListItem', 'position': 2, 'name': 'Comparisons', 'item': `${baseUrl}/comparisons` },
-              { '@type': 'ListItem', 'position': 3, 'name': c.title, 'item': pageUrl }
-            ]
-          }
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}/` },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: 'Comparisons',
+                item: `${baseUrl}/comparisons`,
+              },
+              { '@type': 'ListItem', position: 3, name: c.title, item: pageUrl },
+            ],
+          },
         ];
 
         if (c.faqs && c.faqs.length > 0) {
           schemas.push({
             '@type': 'FAQPage',
-            'mainEntity': c.faqs.map(faq => ({
+            mainEntity: c.faqs.map((faq) => ({
               '@type': 'Question',
-              'name': faq.question,
-              'acceptedAnswer': {
+              name: faq.question,
+              acceptedAnswer: {
                 '@type': 'Answer',
-                'text': faq.answer
-              }
-            }))
+                text: faq.answer,
+              },
+            })),
           });
         }
 
@@ -581,223 +838,265 @@ export default function App() {
           description: c.overview.slice(0, 160),
           canonicalUrl: pageUrl,
           ogType: 'article',
-          schema: schemas
+          schema: schemas,
         });
       } else {
         updateDocumentSEO({
           title: 'Fabric Comparisons: Side-by-Side Material Analysis | Elite Fabrics',
-          description: 'Factual, balanced fabric comparisons: Cotton vs Linen, Silk vs Satin, Rayon vs Viscose, Wool vs Fleece, and more.',
-          canonicalUrl: `${baseUrl}/comparisons`
+          description:
+            'Factual, balanced fabric comparisons: Cotton vs Linen, Silk vs Satin, Rayon vs Viscose, Wool vs Fleece, and more.',
+          canonicalUrl: `${baseUrl}/comparisons`,
         });
       }
     } else if (currentView === 'industry' || currentView === 'textile-industry') {
       updateDocumentSEO({
         title: 'Global Textile Industry Guide: Manufacturing Hubs & Trade | Elite Fabrics',
-        description: 'Educational overview of major textile manufacturing nations: Pakistan, India, China, Bangladesh, Turkey, United States, United Kingdom, and Europe.',
+        description:
+          'Educational overview of major textile manufacturing nations: Pakistan, India, China, Bangladesh, Turkey, United States, United Kingdom, and Europe.',
         canonicalUrl: `${baseUrl}/industry`,
         schema: [
           {
             '@type': 'CollectionPage',
-            'name': 'Global Textile Industry Guide',
-            'description': 'Educational profiles of international textile manufacturing nations and regional clusters.',
-            'url': `${baseUrl}/industry`
+            name: 'Global Textile Industry Guide',
+            description:
+              'Educational profiles of international textile manufacturing nations and regional clusters.',
+            url: `${baseUrl}/industry`,
           },
           {
             '@type': 'BreadcrumbList',
-            'itemListElement': [
-              { '@type': 'ListItem', 'position': 1, 'name': 'Home', 'item': `${baseUrl}/` },
-              { '@type': 'ListItem', 'position': 2, 'name': 'Global Industry', 'item': `${baseUrl}/industry` }
-            ]
-          }
-        ]
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}/` },
+              { '@type': 'ListItem', position: 2, name: 'Global Industry', item: `${baseUrl}/industry` },
+            ],
+          },
+        ],
       });
     } else if (currentView === 'pakistani') {
       updateDocumentSEO({
         title: 'Pakistani Fabrics & South Asian Textile Heritage | Elite Fabrics',
-        description: 'Explore 4,500 years of Indus Valley textile history, from high-count summer lawn and pit-loom khaddar to Sindhi Ajrak block prints.',
-        canonicalUrl: `${baseUrl}/pakistani`
+        description:
+          'Explore 4,500 years of Indus Valley textile history, from high-count summer lawn and pit-loom khaddar to Sindhi Ajrak block prints.',
+        canonicalUrl: `${baseUrl}/pakistani`,
       });
     } else if (currentView === 'sustainable') {
       updateDocumentSEO({
         title: 'Sustainable Fabrics & Environmental Lifecycle Guide | Elite Fabrics',
-        description: 'Independent evaluation of sustainable textiles: organic cotton, linen, hemp, closed-loop lyocell, and microplastic impacts.',
-        canonicalUrl: `${baseUrl}/sustainable`
+        description:
+          'Independent evaluation of sustainable textiles: organic cotton, linen, hemp, closed-loop lyocell, and microplastic impacts.',
+        canonicalUrl: `${baseUrl}/sustainable`,
       });
     } else if (currentView === 'timeline') {
       updateDocumentSEO({
         title: 'Global Textile History Timeline: 30,000 BCE to 2026 | Elite Fabrics',
-        description: 'An interactive historical journey across human textile civilization: ancient flax, the Silk Road, the Industrial Revolution, and synthetic polymers.',
-        canonicalUrl: `${baseUrl}/timeline`
+        description:
+          'An interactive historical journey across human textile civilization: ancient flax, the Silk Road, the Industrial Revolution, and synthetic polymers.',
+        canonicalUrl: `${baseUrl}/timeline`,
       });
     } else if (currentView === 'care') {
       updateDocumentSEO({
         title: 'Practical Fabric Care, Washing & Stain Removal Guide | Elite Fabrics',
-        description: 'Care instructions for every textile: temperature guidelines, machine cycles, drying methods, and safe iron settings.',
-        canonicalUrl: `${baseUrl}/care`
+        description:
+          'Care instructions for every textile: temperature guidelines, machine cycles, drying methods, and safe iron settings.',
+        canonicalUrl: `${baseUrl}/care`,
       });
     } else if (currentView === 'glossary') {
       updateDocumentSEO({
         title: 'A-Z Fabric & Textile Glossary: Terms & Definitions | Elite Fabrics',
-        description: 'Clear, plain-English definitions for textile terms, weaving structures, yarn counts, and fabric finishing processes.',
-        canonicalUrl: `${baseUrl}/glossary`
+        description:
+          'Clear, plain-English definitions for textile terms, weaving structures, yarn counts, and fabric finishing processes.',
+        canonicalUrl: `${baseUrl}/glossary`,
       });
     } else if (currentView === 'fabrics') {
       updateDocumentSEO({
         title: 'Fabric Library: Complete Textile Directory & Specs | Elite Fabrics',
-        description: 'Browse our complete catalog of natural, synthetic, traditional, and regenerated fabrics with full physical and care specs.',
-        canonicalUrl: `${baseUrl}/fabrics`
+        description:
+          'Browse our complete catalog of natural, synthetic, traditional, and regenerated fabrics with full physical and care specs.',
+        canonicalUrl: `${baseUrl}/fabrics`,
       });
     } else if (currentView === 'beginner') {
       updateDocumentSEO({
         title: 'Fabric Fundamentals: Beginner Guide to Textile Science | Elite Fabrics',
-        description: 'Learn fibers vs weaves vs knits, how to read fabric labels, and how to identify fabrics using simple burn tests.',
-        canonicalUrl: `${baseUrl}/beginner`
+        description:
+          'Learn fibers vs weaves vs knits, how to read fabric labels, and how to identify fabrics using simple burn tests.',
+        canonicalUrl: `${baseUrl}/beginner`,
       });
     } else if (currentView === 'blog') {
       updateDocumentSEO({
         title: 'The Elite Fabrics Blog: In-Depth Textile Articles & Guides',
-        description: 'Authoritative articles on textile history, sustainable innovations, fabric selection, and fiber science.',
-        canonicalUrl: `${baseUrl}/articles`
+        description:
+          'Authoritative articles on textile history, sustainable innovations, fabric selection, and fiber science.',
+        canonicalUrl: `${baseUrl}/articles`,
       });
     } else if (currentView === 'about') {
       updateDocumentSEO({
-        title: 'About Us | Elite Fabrics – Independent Fabric & Textile Resource',
-        description: 'Learn about Elite Fabrics, our non-commercial educational mission, and our commitment to factual textile information.',
-        canonicalUrl: `${baseUrl}/about`
+        title: 'About Us | Elite Fabrics – Fashion Storefront & Textile Resource',
+        description:
+          'Learn about Elite Fabrics, our curated men’s, women’s, and children’s outfit recommendations, and our independent textile education library.',
+        canonicalUrl: `${baseUrl}/about`,
       });
     } else if (currentView === 'contact') {
       updateDocumentSEO({
         title: 'Contact Us | Elite Fabrics – Questions & Inquiries',
-        description: 'Get in touch with the Elite Fabrics team for inquiries, corrections, or feedback.',
-        canonicalUrl: `${baseUrl}/contact`
+        description:
+          'Get in touch with the Elite Fabrics team for store inquiries, research corrections, or feedback.',
+        canonicalUrl: `${baseUrl}/contact`,
       });
     } else if (currentView === 'sitemap') {
       updateDocumentSEO({
         title: 'HTML Sitemap | Complete Directory of Elite Fabrics',
-        description: 'Complete navigational index of all fabric entries, comparisons, guides, and policies on Elite Fabrics.',
-        canonicalUrl: `${baseUrl}/sitemap`
+        description:
+          'Complete navigational index of storefront departments, fabric profiles, comparisons, guides, tools, and policies on Elite Fabrics.',
+        canonicalUrl: `${baseUrl}/sitemap`,
       });
     } else if (currentView === 'trending') {
       updateDocumentSEO({
         title: 'Trending Fabrics 2026: Modern Clothing & Textile Movements | Elite Fabrics',
-        description: 'Discover popular fabrics for 2026: sustainable plant fibers, heritage weaves, natural cottons, and high-performance textiles.',
-        canonicalUrl: `${baseUrl}/trending`
+        description:
+          'Discover popular fabrics for 2026: sustainable plant fibers, heritage weaves, natural cottons, and high-performance textiles.',
+        canonicalUrl: `${baseUrl}/trending`,
       });
     } else if (currentView === 'resources') {
       updateDocumentSEO({
         title: 'Textile Industry Directory & Educational Resources | Elite Fabrics',
-        description: 'Curated directory of textile research institutions, fabric standards organizations, and educational archives.',
-        canonicalUrl: `${baseUrl}/resources`
+        description:
+          'Curated directory of textile research institutions, fabric standards organizations, and educational archives.',
+        canonicalUrl: `${baseUrl}/resources`,
       });
     } else if (currentView === 'privacy-policy') {
       updateDocumentSEO({
         title: 'Privacy Policy | Elite Fabrics',
-        description: 'Elite Fabrics privacy policy detailing our data protection standards, cookie usage, and commitment to visitor privacy.',
-        canonicalUrl: `${baseUrl}/privacy-policy`
+        description:
+          'Elite Fabrics privacy policy detailing our data protection standards, cookie usage, affiliate disclosures, and commitment to visitor privacy.',
+        canonicalUrl: `${baseUrl}/privacy-policy`,
       });
     } else if (currentView === 'terms') {
       updateDocumentSEO({
         title: 'Terms and Conditions | Elite Fabrics',
-        description: 'Terms and conditions governing use of the Elite Fabrics independent fabric educational platform and resources.',
-        canonicalUrl: `${baseUrl}/terms`
+        description:
+          'Terms and conditions governing use of Elite Fabrics storefront recommendations, affiliate links, and textile educational platform.',
+        canonicalUrl: `${baseUrl}/terms`,
       });
     } else if (currentView === 'disclaimer') {
       updateDocumentSEO({
         title: 'Website Disclaimer | Elite Fabrics',
-        description: 'Educational disclaimer regarding fabric specifications, care instructions, and material evaluations on Elite Fabrics.',
-        canonicalUrl: `${baseUrl}/disclaimer`
+        description:
+          'Educational and affiliate merchant disclaimer regarding fabric specifications, pricing links, and material guidance on Elite Fabrics.',
+        canonicalUrl: `${baseUrl}/disclaimer`,
       });
     } else if (currentView === 'cookie-policy') {
       updateDocumentSEO({
         title: 'Cookie Policy | Elite Fabrics',
-        description: 'Information about cookie technologies used on Elite Fabrics for site analytics and user preference persistence.',
-        canonicalUrl: `${baseUrl}/cookie-policy`
+        description:
+          'Information about cookie technologies used on Elite Fabrics for site analytics and user preference persistence.',
+        canonicalUrl: `${baseUrl}/cookie-policy`,
       });
     } else if (currentView === 'editorial-policy') {
       updateDocumentSEO({
         title: 'Editorial Policy & Standards | Elite Fabrics',
-        description: 'Our commitment to independent, non-commercial, fact-checked textile journalism and educational accuracy.',
-        canonicalUrl: `${baseUrl}/editorial-policy`
+        description:
+          'Our commitment to independent, fact-checked textile journalism and clear separation from affiliate shopping links.',
+        canonicalUrl: `${baseUrl}/editorial-policy`,
       });
     } else if (currentView === 'corrections-policy') {
       updateDocumentSEO({
         title: 'Corrections & Fact-Checking Policy | Elite Fabrics',
-        description: 'How Elite Fabrics handles factual corrections, updates to textile data, and reader verification inquiries.',
-        canonicalUrl: `${baseUrl}/corrections-policy`
+        description:
+          'How Elite Fabrics handles factual corrections, updates to textile data, and reader verification inquiries.',
+        canonicalUrl: `${baseUrl}/corrections-policy`,
       });
     } else if (currentView === 'advertising-policy') {
       updateDocumentSEO({
         title: 'Advertising & Sponsorship Policy | Elite Fabrics',
-        description: 'Clear guidelines regarding advertising standards, sponsor independence, and our non-commercial educational integrity.',
-        canonicalUrl: `${baseUrl}/advertising-policy`
+        description:
+          'Clear guidelines regarding advertising standards, sponsor independence, and editorial integrity.',
+        canonicalUrl: `${baseUrl}/advertising-policy`,
       });
     } else if (currentView === 'partnerships' || currentView === 'advertise') {
       updateDocumentSEO({
-        title: 'Partnerships & Media Kit | Elite Fabrics Textile Collaborations',
-        description: 'Partner with Elite Fabrics: explore our verified baseline audience, media kit, underwritten educational series, and transparent sponsorship opportunities.',
-        canonicalUrl: `${baseUrl}/partnerships`
+        title: 'Partnerships & Media Kit | Elite Fabrics Collaborations',
+        description:
+          'Partner with Elite Fabrics: explore our verified baseline audience, media kit, underwritten educational series, and transparent sponsorship opportunities.',
+        canonicalUrl: `${baseUrl}/partnerships`,
+      });
+    } else if (currentView === 'fabric-finder' || currentView === 'quiz') {
+      const tool = FABRIC_TOOLS.find((t) => t.slug === 'fabric-finder-quiz');
+      updateDocumentSEO({
+        title: tool?.seoTitle || 'Fabric Finder Quiz | Elite Fabrics',
+        description:
+          tool?.metaDescription ||
+          'Answer project, season, and feel questions to match with ideal fabrics for your garment.',
+        canonicalUrl: `${baseUrl}/tools/fabric-finder-quiz`,
+      });
+    } else if (currentView === 'care-symbols' || currentView === 'care-symbol-guide') {
+      const tool = FABRIC_TOOLS.find((t) => t.slug === 'fabric-care-symbol-guide');
+      updateDocumentSEO({
+        title: tool?.seoTitle || 'Laundry & Fabric Care Symbol Guide | Elite Fabrics',
+        description:
+          tool?.metaDescription ||
+          'Decode ISO and ASTM garment washing, bleaching, ironing, and dry-cleaning care label symbols.',
+        canonicalUrl: `${baseUrl}/tools/fabric-care-symbol-guide`,
       });
     } else if (currentView === 'tools') {
       if (currentSlug) {
-        const tool = FABRIC_TOOLS.find(t => t.slug === currentSlug);
+        const tool = FABRIC_TOOLS.find((t) => t.slug === currentSlug);
         if (tool) {
           const pageUrl = `${baseUrl}/tools/${tool.slug}`;
           const schemas: any[] = [
             {
               '@type': ['WebApplication', 'SoftwareApplication'],
               '@id': `${pageUrl}#webapp`,
-              'name': tool.title,
-              'headline': tool.h1,
-              'applicationCategory': 'UtilitiesApplication',
-              'operatingSystem': 'All',
-              'description': tool.metaDescription,
-              'url': pageUrl,
-              'offers': {
+              name: tool.title,
+              headline: tool.h1,
+              applicationCategory: 'UtilitiesApplication',
+              operatingSystem: 'All',
+              description: tool.metaDescription,
+              url: pageUrl,
+              offers: {
                 '@type': 'Offer',
-                'price': '0',
-                'priceCurrency': 'USD'
+                price: '0',
+                priceCurrency: 'USD',
               },
-              'publisher': {
+              publisher: {
                 '@type': 'Organization',
-                'name': 'Elite Fabrics',
-                'url': `${baseUrl}/`
-              }
+                name: 'Elite Fabrics',
+                url: `${baseUrl}/`,
+              },
             },
             {
               '@type': 'WebPage',
               '@id': `${pageUrl}#webpage`,
-              'name': tool.title,
-              'description': tool.metaDescription,
-              'url': pageUrl,
-              'publisher': {
+              name: tool.title,
+              description: tool.metaDescription,
+              url: pageUrl,
+              publisher: {
                 '@type': 'Organization',
-                'name': 'Elite Fabrics',
-                'url': `${baseUrl}/`
-              }
+                name: 'Elite Fabrics',
+                url: `${baseUrl}/`,
+              },
             },
             {
               '@type': 'BreadcrumbList',
               '@id': `${pageUrl}#breadcrumbs`,
-              'itemListElement': [
-                { '@type': 'ListItem', 'position': 1, 'name': 'Home', 'item': `${baseUrl}/` },
-                { '@type': 'ListItem', 'position': 2, 'name': 'Fabric Tools', 'item': `${baseUrl}/tools` },
-                { '@type': 'ListItem', 'position': 3, 'name': tool.title, 'item': pageUrl }
-              ]
-            }
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}/` },
+                { '@type': 'ListItem', position: 2, name: 'Fabric Tools', item: `${baseUrl}/tools` },
+                { '@type': 'ListItem', position: 3, name: tool.title, item: pageUrl },
+              ],
+            },
           ];
 
           if (tool.faqs && tool.faqs.length > 0) {
             schemas.push({
               '@type': 'FAQPage',
               '@id': `${pageUrl}#faq`,
-              'mainEntity': tool.faqs.map(faq => ({
+              mainEntity: tool.faqs.map((faq) => ({
                 '@type': 'Question',
-                'name': faq.question,
-                'acceptedAnswer': {
+                name: faq.question,
+                acceptedAnswer: {
                   '@type': 'Answer',
-                  'text': faq.answer
-                }
-              }))
+                  text: faq.answer,
+                },
+              })),
             });
           }
 
@@ -805,61 +1104,64 @@ export default function App() {
             title: tool.seoTitle,
             description: tool.metaDescription,
             canonicalUrl: pageUrl,
-            schema: schemas
+            schema: schemas,
           });
         }
       } else {
         const pageUrl = `${baseUrl}/tools`;
         updateDocumentSEO({
           title: 'Free Fabric & Textile Calculators | Elite Fabrics',
-          description: 'Free online fabric tools and calculators for sewists, quilters, designers, and textile students. Calculate fabric GSM, yardage, shrinkage rates, and conversions.',
+          description:
+            'Free online fabric tools and calculators for sewists, quilters, designers, and textile students. Calculate fabric GSM, yardage, shrinkage rates, and conversions.',
           canonicalUrl: pageUrl,
           schema: [
             {
               '@type': 'WebPage',
               '@id': `${pageUrl}#webpage`,
-              'name': 'Interactive Fabric Tools & Calculators',
-              'description': 'Free online fabric calculators and textile converters.',
-              'url': pageUrl,
-              'publisher': {
+              name: 'Interactive Fabric Tools & Calculators',
+              description: 'Free online fabric calculators and textile converters.',
+              url: pageUrl,
+              publisher: {
                 '@type': 'Organization',
-                'name': 'Elite Fabrics',
-                'url': `${baseUrl}/`
-              }
+                name: 'Elite Fabrics',
+                url: `${baseUrl}/`,
+              },
             },
             {
               '@type': 'BreadcrumbList',
               '@id': `${pageUrl}#breadcrumbs`,
-              'itemListElement': [
-                { '@type': 'ListItem', 'position': 1, 'name': 'Home', 'item': `${baseUrl}/` },
-                { '@type': 'ListItem', 'position': 2, 'name': 'Fabric Tools', 'item': pageUrl }
-              ]
-            }
-          ]
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}/` },
+                { '@type': 'ListItem', position: 2, name: 'Fabric Tools', item: pageUrl },
+              ],
+            },
+          ],
         });
       }
     } else if (currentView === '404') {
       updateDocumentSEO({
         title: 'Page Not Found (404) | Elite Fabrics',
-        description: 'The fabric guide or resource you requested could not be found. Explore our Fabric Library, textile calculators, or blog guides.',
+        description:
+          'The page, outfit listing, or textile guide you requested could not be found on Elite Fabrics.',
         canonicalUrl: `${baseUrl}/`,
-        noindex: true
+        noindex: true,
       });
     } else {
       updateDocumentSEO({
-        title: 'Fabric Types Guide & Textile Library | Elite Fabrics',
-        description: 'Explore our fabric types guide, textile guide, and fabric information library. Master material comparisons, weave structures, and garment care instructions.',
-        canonicalUrl: `${baseUrl}/`
+        title: 'Elite Fabrics – Fashion, Fabrics & Outfits',
+        description:
+          "Explore curated men's, women's, and children's fashion and outfits at Elite Fabrics, paired with our complete textile encyclopedia, fabric comparisons, and GSM calculators.",
+        canonicalUrl: `${baseUrl}/`,
       });
     }
-  }, [currentView, currentSlug]);
+  }, [currentView, currentSlug, publishedProducts, isLoadingProducts]);
 
   // Global Keyboard Shortcut for Search (Cmd+K / Ctrl+K)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setIsSearchOpen(prev => !prev);
+        setIsSearchOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -872,16 +1174,24 @@ export default function App() {
       targetRoute = 'articles';
     }
 
-    const internalView = view === 'articles' && idOrSlug 
-      ? 'article' 
-      : (view === 'articles' && !idOrSlug ? 'blog' : (view === 'blog' ? 'blog' : view));
+    const internalView =
+      view === 'articles' && idOrSlug
+        ? 'article'
+        : view === 'articles' && !idOrSlug
+          ? 'blog'
+          : view === 'blog'
+            ? 'blog'
+            : view;
 
     setCurrentView(internalView);
     setCurrentSlug(idOrSlug || '');
 
-    const newPath = targetRoute === 'home'
-      ? '/'
-      : (idOrSlug ? `/${targetRoute}/${idOrSlug}` : `/${targetRoute}`);
+    const newPath =
+      targetRoute === 'home'
+        ? '/'
+        : idOrSlug
+          ? `/${targetRoute}/${idOrSlug}`
+          : `/${targetRoute}`;
 
     if (window.location.pathname !== newPath || window.location.hash) {
       window.history.pushState(null, '', newPath);
@@ -891,30 +1201,33 @@ export default function App() {
 
   const handleToggleBookmark = (item: SavedItem) => {
     setSavedItems((prev) => {
-      const exists = prev.some(i => i.id === item.id);
+      const exists = prev.some((i) => i.id === item.id);
       if (exists) {
-        return prev.filter(i => i.id !== item.id);
-      } else {
-        return [...prev, item];
+        return prev.filter((i) => i.id !== item.id);
       }
+      return [...prev, item];
     });
   };
 
   const handleRemoveSaved = (id: string) => {
-    setSavedItems(prev => prev.filter(i => i.id !== id));
+    setSavedItems((prev) => prev.filter((i) => i.id !== id));
   };
 
   const handleClearSaved = () => {
     setSavedItems([]);
   };
 
-  // Resolve active objects
-  const selectedFabric = currentSlug ? FABRICS.find(f => f.slug === currentSlug) || FABRICS[0] : FABRICS[0];
-  const selectedArticle = currentSlug ? ARTICLES.find(a => a.slug === currentSlug) || ARTICLES[0] : ARTICLES[0];
+  // Resolve active textile objects
+  const selectedFabric = currentSlug
+    ? FABRICS.find((f) => f.slug === currentSlug) || FABRICS[0]
+    : FABRICS[0];
+  const selectedArticle = currentSlug
+    ? ARTICLES.find((a) => a.slug === currentSlug) || ARTICLES[0]
+    : ARTICLES[0];
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#1C1C1C] font-sans antialiased selection:bg-[#EBDDCF] selection:text-[#1C1C1C]">
-      {/* Editorial Header */}
+      {/* Unified Header */}
       <Header
         currentView={currentView}
         onNavigate={navigateTo}
@@ -925,25 +1238,67 @@ export default function App() {
 
       {/* Main View Router */}
       <main className="flex-1">
+        {/* NEW PRIMARY STOREFRONT ROOT */}
         {currentView === 'home' && (
-          <HomeView 
-            onNavigate={navigateTo} 
-            onOpenSearch={() => setIsSearchOpen(true)} 
+          <StoreHomeView
+            products={publishedProducts}
+            isLoadingProducts={isLoadingProducts}
+            onNavigate={navigateTo}
+            onOpenSearch={() => setIsSearchOpen(true)}
           />
         )}
 
-        {currentView === 'fabrics' && (
-          <FabricLibraryView 
-            onNavigate={navigateTo} 
+        {/* STOREFRONT CATEGORY PAGES */}
+        {(currentView === 'men' || currentView === 'women' || currentView === 'children') && (
+          <CategoryStoreView
+            category={currentView}
+            products={publishedProducts}
+            isLoadingProducts={isLoadingProducts}
+            onNavigate={navigateTo}
           />
         )}
+
+        {/* PRODUCT DETAIL PAGE (PDP) */}
+        {currentView === 'product' && (
+          <ProductDetailView
+            slug={currentSlug}
+            products={publishedProducts}
+            isLoadingProducts={isLoadingProducts}
+            onNavigate={navigateTo}
+          />
+        )}
+
+        {/* PRESERVED TEXTILE ENCYCLOPEDIA HOMEPAGE */}
+        {currentView === 'fabric-guides' && (
+          <HomeView
+            onNavigate={navigateTo}
+            onOpenSearch={() => setIsSearchOpen(true)}
+          />
+        )}
+
+        {/* AFFILIATE & AMAZON ASSOCIATES DISCLOSURE */}
+        {currentView === 'affiliate-disclosure' && (
+          <AffiliateDisclosureView onNavigate={navigateTo} />
+        )}
+
+        {/* PRIVATE ADMIN PORTAL (/admin) */}
+        {currentView === 'admin' && (
+          <AdminDashboardView
+            user={authUser}
+            authReady={authReady}
+            onNavigate={navigateTo}
+          />
+        )}
+
+        {/* PRESERVED TEXTILE GUIDES, LIBRARY, COMPARISONS & UTILITIES */}
+        {currentView === 'fabrics' && <FabricLibraryView onNavigate={navigateTo} />}
 
         {currentView === 'fabric' && (
           <FabricDetailView
             fabric={selectedFabric}
             onNavigate={navigateTo}
             onSaveBookmark={handleToggleBookmark}
-            isSaved={savedItems.some(i => i.id === selectedFabric.id)}
+            isSaved={savedItems.some((i) => i.id === selectedFabric.id)}
           />
         )}
 
@@ -952,136 +1307,58 @@ export default function App() {
             article={selectedArticle}
             onNavigate={navigateTo}
             onSaveBookmark={handleToggleBookmark}
-            isSaved={savedItems.some(i => i.id === selectedArticle.id)}
+            isSaved={savedItems.some((i) => i.id === selectedArticle.id)}
           />
         )}
 
         {(currentView === 'comparisons' || currentView === 'comparison') && (
-          <ComparisonView
-            initialSlug={currentSlug}
-            onNavigate={navigateTo}
-          />
+          <ComparisonView initialSlug={currentSlug} onNavigate={navigateTo} />
         )}
 
-        {currentView === 'beginner' && (
-          <BeginnerGuideView
-            onNavigate={navigateTo}
-          />
-        )}
+        {currentView === 'beginner' && <BeginnerGuideView onNavigate={navigateTo} />}
 
-        {currentView === 'trending' && (
-          <TrendingView
-            onNavigate={navigateTo}
-          />
-        )}
+        {currentView === 'trending' && <TrendingView onNavigate={navigateTo} />}
 
-        {currentView === 'pakistani' && (
-          <PakistaniFabricsView
-            onNavigate={navigateTo}
-          />
-        )}
+        {currentView === 'pakistani' && <PakistaniFabricsView onNavigate={navigateTo} />}
 
         {(currentView === 'industry' || currentView === 'textile-industry') && (
-          <GlobalIndustryView
-            initialCountrySlug={currentSlug}
-            onNavigate={navigateTo}
-          />
+          <GlobalIndustryView initialCountrySlug={currentSlug} onNavigate={navigateTo} />
         )}
 
-        {currentView === 'sustainable' && (
-          <SustainableFabricsView
-            onNavigate={navigateTo}
-          />
-        )}
+        {currentView === 'sustainable' && <SustainableFabricsView onNavigate={navigateTo} />}
 
-        {currentView === 'timeline' && (
-          <TimelineView
-            onNavigate={navigateTo}
-          />
-        )}
+        {currentView === 'timeline' && <TimelineView onNavigate={navigateTo} />}
 
-        {currentView === 'care' && (
-          <FabricCareView
-            onNavigate={navigateTo}
-          />
-        )}
+        {currentView === 'care' && <FabricCareView onNavigate={navigateTo} />}
 
-        {currentView === 'glossary' && (
-          <GlossaryView
-            onNavigate={navigateTo}
-          />
-        )}
+        {currentView === 'glossary' && <GlossaryView onNavigate={navigateTo} />}
 
-        {currentView === 'resources' && (
-          <ResourcesDirectoryView
-            onNavigate={navigateTo}
-          />
-        )}
+        {currentView === 'resources' && <ResourcesDirectoryView onNavigate={navigateTo} />}
 
-        {currentView === 'about' && (
-          <AboutView 
-            onNavigate={navigateTo} 
-          />
-        )}
+        {currentView === 'about' && <AboutView onNavigate={navigateTo} />}
 
-        {currentView === 'contact' && (
-          <ContactView 
-            onNavigate={navigateTo} 
-          />
-        )}
+        {currentView === 'contact' && <ContactView onNavigate={navigateTo} />}
 
         {(currentView === 'blog' || currentView === 'articles') && (
-          <BlogView 
-            onNavigate={navigateTo} 
-          />
+          <BlogView onNavigate={navigateTo} />
         )}
 
-        {currentView === 'privacy-policy' && (
-          <PrivacyPolicyView 
-            onNavigate={navigateTo} 
-          />
-        )}
+        {currentView === 'privacy-policy' && <PrivacyPolicyView onNavigate={navigateTo} />}
 
-        {currentView === 'terms' && (
-          <TermsView 
-            onNavigate={navigateTo} 
-          />
-        )}
+        {currentView === 'terms' && <TermsView onNavigate={navigateTo} />}
 
-        {currentView === 'disclaimer' && (
-          <DisclaimerView 
-            onNavigate={navigateTo} 
-          />
-        )}
+        {currentView === 'disclaimer' && <DisclaimerView onNavigate={navigateTo} />}
 
-        {currentView === 'cookie-policy' && (
-          <CookiePolicyView 
-            onNavigate={navigateTo} 
-          />
-        )}
+        {currentView === 'cookie-policy' && <CookiePolicyView onNavigate={navigateTo} />}
 
-        {currentView === 'editorial-policy' && (
-          <EditorialPolicyView 
-            onNavigate={navigateTo} 
-          />
-        )}
+        {currentView === 'editorial-policy' && <EditorialPolicyView onNavigate={navigateTo} />}
 
-        {currentView === 'corrections-policy' && (
-          <CorrectionsPolicyView 
-            onNavigate={navigateTo} 
-          />
-        )}
+        {currentView === 'corrections-policy' && <CorrectionsPolicyView onNavigate={navigateTo} />}
 
-        {currentView === 'advertising-policy' && (
-          <AdvertisingPolicyView 
-            onNavigate={navigateTo} 
-          />
-        )}
+        {currentView === 'advertising-policy' && <AdvertisingPolicyView onNavigate={navigateTo} />}
 
         {(currentView === 'partnerships' || currentView === 'advertise') && (
-          <PartnershipsView 
-            onNavigate={navigateTo} 
-          />
+          <PartnershipsView onNavigate={navigateTo} />
         )}
 
         {currentView === 'tools' && (
@@ -1124,30 +1401,23 @@ export default function App() {
           <FabricCareSymbolGuideView onNavigate={navigateTo} />
         )}
 
-        {currentView === 'sitemap' && (
-          <SitemapView 
-            onNavigate={navigateTo} 
-          />
-        )}
+        {currentView === 'sitemap' && <SitemapView onNavigate={navigateTo} />}
 
-        {currentView === '404' && (
-          <NotFoundView 
-            onNavigate={navigateTo} 
-          />
-        )}
+        {currentView === '404' && <NotFoundView onNavigate={navigateTo} />}
       </main>
 
-      {/* Editorial Footer */}
+      {/* Unified Footer */}
       <Footer onNavigate={navigateTo} />
 
-      {/* Cookie and Privacy Consent Notice */}
-      <CookieConsentBanner onNavigate={navigateTo} />
+      {/* Cookie & Privacy Consent Banner (suppressed inside private /admin portal) */}
+      {currentView !== 'admin' && <CookieConsentBanner onNavigate={navigateTo} />}
 
-      {/* Global Search Modal */}
+      {/* Unified Search Modal across Live Products & Textile Encyclopedia */}
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
         onNavigate={navigateTo}
+        products={publishedProducts}
       />
 
       {/* Saved Bookmarks Drawer */}

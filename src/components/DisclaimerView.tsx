@@ -82,13 +82,13 @@ export const DisclaimerView: React.FC<DisclaimerViewProps> = ({ onNavigate }) =>
           </p>
         </section>
 
-        {/* Non-Commercial Statement */}
+        {/* Affiliate & Educational Separation */}
         <section className="space-y-3 border-t border-[#F0EAE0] pt-6">
           <h2 className="text-xl sm:text-2xl font-serif-heading font-bold text-[#1C1C1C]">
-            5. Non-Commercial Status
+            5. Affiliate Shopping Links &amp; Merchant Responsibility
           </h2>
           <p>
-            Elite Fabrics is not an online fabric store and does not sell fabrics, clothing, sewing patterns, or retail inventory. Mention of specific fabric types (e.g. linen, lawn, chiffon, cashmere) or brand technologies (e.g. TENCEL™) is strictly for educational context and does not constitute a commercial endorsement.
+            Elite Fabrics curates fashion and outfit recommendations that link to external listings on Amazon (as an Amazon Associate, Elite Fabrics earns from qualifying purchases). Elite Fabrics does not handle payment processing, direct warehousing, shipping, or returns—all orders completed through &ldquo;Shop Now&rdquo; links are fulfilled by Amazon or the respective merchant under their pricing, availability, and return terms. Our textile encyclopedia, fiber guides, and calculators remain editorially independent.
           </p>
         </section>
 

@@ -1,6 +1,6 @@
 {
   "name": "Elite Fabrics",
-  "description": "Explore our fabric types guide, textile guide, and fabric information library. Master material comparisons, weave structures, and garment care instructions.",
+  "description": "Elite Fabrics — Fashion, Fabrics & Outfits storefront for Men, Women & Children, paired with our complete textile encyclopedia, fabric comparisons, and GSM calculators.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

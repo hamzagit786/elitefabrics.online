@@ -86,17 +86,24 @@ export const EditorialPolicyView: React.FC<EditorialPolicyViewProps> = ({ onNavi
             3. Strict Separation of Editorial Content and Advertising
           </h2>
           <p>
-            Elite Fabrics displays contextual advertisements (via Google AdSense) to fund web hosting, domain maintenance, and ongoing research. Our editorial independence is protected by strict boundaries:
+            Elite Fabrics displays contextual advertisements (via Google AdSense) and participates in the Amazon Services LLC Associates Program through curated fashion storefront links to fund hosting, curation, and ongoing research. Our editorial independence is protected by strict boundaries:
           </p>
           <ul className="list-disc pl-6 space-y-2 text-[#4A453E]">
             <li>
-              <strong>Zero Paid Endorsements:</strong> We never accept financial compensation or free fabric yardage in exchange for positive reviews or favorable rankings.
+              <strong>Zero Paid Editorial Bias:</strong> We never accept financial compensation or free fabric yardage in exchange for positive textile ratings or favorable comparisons in our knowledge hub.
             </li>
             <li>
-              <strong>Clear Differentiation:</strong> All display advertisements are clearly labeled and separated from editorial copy. We do not disguise advertisements as editorial articles.
+              <strong>Clear Differentiation:</strong> Display advertisements and outbound affiliate shopping links (&ldquo;Shop Now&rdquo;) are clearly separated from editorial textile articles. Read our{' '}
+              <button
+                onClick={() => onNavigate('affiliate-disclosure')}
+                className="text-[#9E472A] underline font-semibold"
+              >
+                Affiliate Disclosure
+              </button>{' '}
+              for full details.
             </li>
             <li>
-              <strong>No E-Commerce Conflict:</strong> Elite Fabrics sells no fabrics, garments, or sewing machines. We have no commercial inventory to promote or liquidate.
+              <strong>No Direct Merchant Conflict:</strong> Elite Fabrics holds no private textile mill inventory to liquidate and processes no on-site checkout—affiliate orders are fulfilled directly by Amazon or external merchants.
             </li>
           </ul>
         </section>

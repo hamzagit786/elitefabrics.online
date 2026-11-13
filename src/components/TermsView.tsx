@@ -43,10 +43,10 @@ export const TermsView: React.FC<TermsViewProps> = ({ onNavigate }) => {
           </p>
           <div className="p-4 bg-[#FAF8F5] border border-[#E2DBD0] rounded-xl text-xs sm:text-sm text-[#4A453E] space-y-2">
             <p className="font-semibold text-[#1C1C1C]">
-              Notice Regarding Non-Commercial Nature:
+              Notice Regarding Affiliate Storefront &amp; Merchant Fulfillment:
             </p>
             <p>
-              Elite Fabrics is <strong>NOT an ecommerce website</strong>. We do not sell fabric by the yard, clothes, sewing supplies, or retail goods. No transaction can be completed on this site.
+              Elite Fabrics publishes educational textile content alongside curated fashion and outfit product listings linked via the Amazon Associates Program. All payment processing, shipping, and returns happen directly on Amazon, never through an on-site checkout on this domain.
             </p>
           </div>
         </section>

@@ -1,0 +1,287 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Store Product",
+      "description": "An international fashion or outfit affiliate product published on the Elite Fabrics storefront.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique product document identifier."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "SEO-friendly URL slug for /product/:slug."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Product display title."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["men", "women", "children"],
+          "description": "Primary storefront department category."
+        },
+        "collectionTag": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional fashion collection or garment style label."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 8000,
+          "description": "Full editorial product overview, material construction, and styling notes."
+        },
+        "fabricNote": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Optional textile fabric note linking shoppers to fabric care or guide info."
+        },
+        "colors": {
+          "type": "array",
+          "description": "Bounded list of available color options (up to 20 items)."
+        },
+        "sizes": {
+          "type": "array",
+          "description": "Bounded list of available size options (up to 20 items)."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "GBP", "CAD", "EUR", "PKR", "INR"],
+          "description": "ISO currency code configured for product pricing."
+        },
+        "regularPrice": {
+          "type": "number",
+          "description": "Standard list price (strictly greater than 0)."
+        },
+        "salePrice": {
+          "type": "number",
+          "description": "Active price shown to shoppers (strictly greater than 0 and less than or equal to regularPrice)."
+        },
+        "discountPercent": {
+          "type": "integer",
+          "description": "Verified discount percentage derived strictly from regularPrice and salePrice (0 to 99)."
+        },
+        "affiliateUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^(|https://.+)$",
+          "description": "Exact HTTPS Amazon affiliate URL for the Shop Now CTA (empty string if unavailable)."
+        },
+        "availability": {
+          "type": "string",
+          "enum": ["in_stock", "out_of_stock", "check_amazon"],
+          "description": "Current merchant availability indicator."
+        },
+        "primaryImage": {
+          "type": "string",
+          "maxLength": 220000,
+          "description": "Primary thumbnail URL or compressed WebP/JPEG data URI for listing cards."
+        },
+        "imageCount": {
+          "type": "integer",
+          "description": "Count of gallery images stored in the images subcollection (0 to 12)."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Controls public visibility on storefront, category pages, and search."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Marks item for the Featured Outfits section on homepage."
+        },
+        "newArrival": {
+          "type": "boolean",
+          "description": "Marks item for the New Arrivals section on homepage."
+        },
+        "seoTitle": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Custom SEO page title for /product/:slug."
+        },
+        "metaDescription": {
+          "type": "string",
+          "maxLength": 320,
+          "description": "Custom SEO meta description for /product/:slug."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified admin who created the product."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "name",
+        "category",
+        "collectionTag",
+        "description",
+        "fabricNote",
+        "colors",
+        "sizes",
+        "currency",
+        "regularPrice",
+        "salePrice",
+        "discountPercent",
+        "affiliateUrl",
+        "availability",
+        "primaryImage",
+        "imageCount",
+        "published",
+        "featured",
+        "newArrival",
+        "seoTitle",
+        "metaDescription",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductImage": {
+      "title": "Product Gallery Image",
+      "description": "Ordered high-resolution gallery image (compressed upload or HTTPS URL) for a product detail page.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique image record ID."
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent product document ID."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Mirrors parent product published flag for rule-enforced query filtering."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Zero-based display index within the product gallery (0 to 11)."
+        },
+        "isPrimary": {
+          "type": "boolean",
+          "description": "True if this image is the main cover shot."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["upload", "url"],
+          "description": "Origin of image payload."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 450000,
+          "description": "Compressed image data URI or HTTPS image URL."
+        },
+        "alt": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Accessible alt text for product photo."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified admin owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "productId",
+        "published",
+        "order",
+        "isPrimary",
+        "sourceType",
+        "url",
+        "alt",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "Store Administrator",
+      "description": "Server-validated administrator entry authorized to manage catalog items.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Verified administrator email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin"],
+          "description": "Administrator privilege tier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Store catalog products indexed by unique ID and queried publicly when published == true."
+    },
+    "/products/{productId}/images/{imageId}": {
+      "schema": { "$ref": "#/entities/ProductImage" },
+      "description": "Ordered multi-image gallery assets (supporting 5-12 images per product)."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified store administrator authorization documents."
+    }
+  }
+}

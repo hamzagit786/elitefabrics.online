@@ -29,10 +29,10 @@ export const AdvertisingPolicyView: React.FC<AdvertisingPolicyViewProps> = ({ on
         {/* Purpose */}
         <section className="space-y-3">
           <p>
-            <strong>Elite Fabrics</strong> is an independent fabric and textile educational resource. Our mission is to provide clear, reliable, and accessible information about fabrics, fibers, weaving traditions, and garment care.
+            <strong>Elite Fabrics</strong> is a curated international fashion storefront paired with an independent fabric and textile educational resource. Our editorial mission is to provide clear, reliable, and accessible information about fabrics, fibers, weaving traditions, and garment care.
           </p>
           <p>
-            To fund the costs of web hosting, research, domain maintenance, and ongoing content creation, Elite Fabrics may display advertisements provided by third-party advertising networks, including <strong>Google AdSense</strong>. This Advertising Policy outlines the guidelines that govern how advertising appears on our site.
+            To fund the costs of web hosting, curation, domain maintenance, and ongoing content creation, Elite Fabrics may display advertisements provided by third-party advertising networks, including <strong>Google AdSense</strong>, alongside affiliate links via the Amazon Services LLC Associates Program. This Advertising Policy outlines the guidelines that govern how advertising and commercial links appear on our site.
           </p>
         </section>
 
@@ -42,14 +42,14 @@ export const AdvertisingPolicyView: React.FC<AdvertisingPolicyViewProps> = ({ on
             1. Strict Separation Between Editorial Content and Advertisements
           </h2>
           <p>
-            Editorial independence is fundamental to our relationship with our readers. We enforce a strict separation between our educational articles and any commercial advertising:
+            Editorial independence is fundamental to our relationship with our readers. We enforce a strict separation between our educational articles and any commercial advertising or affiliate curation:
           </p>
           <ul className="list-disc pl-6 space-y-2 text-[#4A453E]">
             <li>
-              <strong>No paid editorial bias:</strong> Advertisers have no say over our editorial topics, article conclusions, fabric ratings, or side-by-side comparisons.
+              <strong>No paid editorial bias:</strong> Advertisers and affiliate merchants have no say over our editorial topics, article conclusions, fabric ratings, or side-by-side comparisons.
             </li>
             <li>
-              <strong>Distinct visual presentation:</strong> Advertisements are clearly demarcated from editorial text through layout spacing and standard ad indicators.
+              <strong>Distinct visual presentation:</strong> Advertisements and curated &ldquo;Shop Now&rdquo; affiliate storefront listings are clearly demarcated from editorial text through layout spacing and disclosure notices.
             </li>
             <li>
               <strong>No native masquerading:</strong> We never format advertisements to mimic editorial articles or deceive readers into clicking commercial links.
@@ -92,10 +92,18 @@ export const AdvertisingPolicyView: React.FC<AdvertisingPolicyViewProps> = ({ on
         {/* 4. Sponsored Content Rules */}
         <section className="space-y-3 border-t border-[#F0EAE0] pt-6">
           <h2 className="text-xl sm:text-2xl font-serif-heading font-bold text-[#1C1C1C]">
-            4. Sponsored Content Guidelines
+            4. Affiliate Links &amp; Sponsored Content Guidelines
           </h2>
           <p>
-            If Elite Fabrics ever accepts paid sponsorships, guest placements, or brand collaborations in the future:
+            Outbound shopping links (&ldquo;Shop Now&rdquo;) in our fashion storefront participate in the Amazon Services LLC Associates Program and carry{' '}
+            <code>rel="sponsored noopener noreferrer"</code> attributes. Full details are published on our{' '}
+            <button
+              onClick={() => onNavigate('affiliate-disclosure')}
+              className="text-[#9E472A] underline font-semibold"
+            >
+              Affiliate Disclosure
+            </button>{' '}
+            page. If Elite Fabrics ever accepts paid sponsorships in the future:
           </p>
           <ul className="list-disc pl-6 space-y-1.5 text-[#4A453E]">
             <li>The content will be labeled prominently as "Sponsored Content" or "Advertisement" at the very top of the page.</li>
