@@ -302,12 +302,32 @@ export const SitemapView: React.FC<SitemapViewProps> = ({ onNavigate }) => {
             </li>
             <li>
               <a 
+                href="/sitemap-index.xml" 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                className="hover:text-[#9E472A] transition-colors block"
+              >
+                • sitemap-index.xml
+              </a>
+            </li>
+            <li>
+              <a 
                 href="/sitemap.xml" 
                 target="_blank" 
                 rel="noopener noreferrer" 
                 className="hover:text-[#9E472A] transition-colors block"
               >
                 • sitemap.xml
+              </a>
+            </li>
+            <li>
+              <a 
+                href="/image-sitemap.xml" 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                className="hover:text-[#9E472A] transition-colors block"
+              >
+                • image-sitemap.xml
               </a>
             </li>
             <li>

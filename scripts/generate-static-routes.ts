@@ -55,7 +55,7 @@ const routes: RouteDefinition[] = [
   // 1. Primary Storefront Root (/)
   {
     route: '',
-    title: 'Elite Fabrics – Fashion, Fabrics & Outfits',
+    title: 'Elite Fabrics | Fashion, Fabrics & Outfits',
     description:
       "Explore curated men's, women's, and children's fashion and outfits at Elite Fabrics, paired with our complete textile encyclopedia, fabric comparisons, and GSM calculators.",
     h1: 'Fashion, Fabrics & Outfits',
@@ -80,7 +80,7 @@ const routes: RouteDefinition[] = [
           </div>
           <div class="p-6 bg-white rounded-lg border border-[#E6E1DA]">
             <h2 class="text-xl font-serif font-bold text-[#1C1C1C] mb-2"><a href="/fabric-guides" class="text-[#9E472A] hover:underline">Fabric Guides &amp; Textile Encyclopedia</a></h2>
-            <p class="text-sm text-[#555]">Access our complete library of 38+ fabric profiles, 69+ articles, 20 material comparisons, and 12 textile calculators.</p>
+            <p class="text-sm text-[#555]">Access our complete library of 38+ fabric profiles, ${ARTICLES.length} articles, 20 material comparisons, and 12 textile calculators.</p>
           </div>
         </div>
       </div>
@@ -206,7 +206,7 @@ const routes: RouteDefinition[] = [
     ],
     contentHtml: `
       <div class="prose max-w-none text-[#33312E] leading-relaxed mb-8">
-        <p class="text-xl text-[#444] mb-6">Welcome to the <strong>Elite Fabrics Textile Knowledge Hub</strong>. Browse 38+ fabric profiles, 69+ researched guides, 20 material comparisons, Pakistani textile heritage, and 12 mathematical calculators.</p>
+        <p class="text-xl text-[#444] mb-6">Welcome to the <strong>Elite Fabrics Textile Knowledge Hub</strong>. Browse 38+ fabric profiles, ${ARTICLES.length} researched guides, 20 material comparisons, Pakistani textile heritage, and 12 mathematical calculators.</p>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 my-8">
           <div class="p-6 bg-white rounded-lg border border-[#E6E1DA]">
             <h2 class="text-xl font-serif font-bold text-[#1C1C1C] mb-2"><a href="/fabrics" class="text-[#9E472A] hover:underline">Fabric Library (38+ Profiles)</a></h2>
@@ -217,7 +217,7 @@ const routes: RouteDefinition[] = [
             <p class="text-sm text-[#555]">Free GSM calculators, yardage estimators, shrinkage calculators, and fabric conversion utilities.</p>
           </div>
           <div class="p-6 bg-white rounded-lg border border-[#E6E1DA]">
-            <h2 class="text-xl font-serif font-bold text-[#1C1C1C] mb-2"><a href="/articles" class="text-[#9E472A] hover:underline">69+ Textile Research Articles</a></h2>
+            <h2 class="text-xl font-serif font-bold text-[#1C1C1C] mb-2"><a href="/articles" class="text-[#9E472A] hover:underline">${ARTICLES.length} Textile &amp; Fashion Articles</a></h2>
             <p class="text-sm text-[#555]">In-depth guides covering fiber science, weave structures, sustainable textiles, and garment care.</p>
           </div>
           <div class="p-6 bg-white rounded-lg border border-[#E6E1DA]">
@@ -229,6 +229,45 @@ const routes: RouteDefinition[] = [
     `,
   },
   {
+    route: 'collections/summer-outfits',
+    title: 'Summer Outfits Collection | Elite Fabrics',
+    description:
+      'Breathable cotton, lawn, and linen summer outfits curated for warm-weather comfort and effortless layering.',
+    h1: 'Summer Outfits Collection',
+    canonicalUrl: `${baseUrl}/collections/summer-outfits`,
+    contentSummary:
+      'Warm-weather shirts, linen essentials, and breathable natural-fiber apparel selected for comfort.',
+  },
+  {
+    route: 'collections/winter-outfits',
+    title: 'Winter Outfits Collection | Elite Fabrics',
+    description:
+      'Structured wool coats, warm knits, shawls, and layered winter apparel selected for warmth and durability.',
+    h1: 'Winter Outfits Collection',
+    canonicalUrl: `${baseUrl}/collections/winter-outfits`,
+    contentSummary:
+      'Cold-weather layers, wool outerwear, and insulating weaves curated for colder climates.',
+  },
+  {
+    route: 'collections/fabrics',
+    title: 'Fabrics Collection | Elite Fabrics',
+    description:
+      'Curated yardage, unstitched suiting, and specialty natural or blended textiles.',
+    h1: 'Fabrics Collection',
+    canonicalUrl: `${baseUrl}/collections/fabrics`,
+    contentSummary:
+      'Unstitched fabric picks and yardage paired with our independent textile encyclopedia.',
+  },
+  {
+    route: 'collections/other',
+    title: 'Other Essentials Collection | Elite Fabrics',
+    description:
+      'Versatile seasonal accessories and cross-category wardrobe additions on Elite Fabrics.',
+    h1: 'Other Apparel & Essentials',
+    canonicalUrl: `${baseUrl}/collections/other`,
+    contentSummary: 'Seasonal accessories and versatile wardrobe additions.',
+  },
+  {
     route: 'affiliate-disclosure',
     title: 'Affiliate & Amazon Associates Disclosure | Elite Fabrics',
     description:
@@ -236,16 +275,25 @@ const routes: RouteDefinition[] = [
     h1: 'Affiliate & Amazon Associates Disclosure',
     canonicalUrl: `${baseUrl}/affiliate-disclosure`,
     contentSummary:
-      'As an Amazon Associate, Elite Fabrics earns from qualifying purchases. Clicking Shop Now buttons on product cards directs visitors to Amazon retail listings without adding extra cost.',
+      'As an Amazon Associate, Elite Fabrics earns from qualifying purchases. Clicking Shop Now on product pages directs visitors to Amazon retail listings without adding extra cost.',
   },
   {
     route: 'admin',
-    title: 'Store Catalog Admin | Elite Fabrics',
+    title: 'Seller Center | Elite Fabrics',
     description: 'Authorized store catalog administration console.',
-    h1: 'Store Catalog Administration',
+    h1: 'Seller Center',
     canonicalUrl: `${baseUrl}/admin`,
     noindex: true,
-    contentSummary: 'Private owner catalog administration portal protected by Google Sign-In.',
+    contentSummary: 'Authorized seller catalog administration console.',
+  },
+  {
+    route: 'admin/login',
+    title: 'Seller Center Sign In | Elite Fabrics',
+    description: 'Authorized seller sign-in portal.',
+    h1: 'Seller Center Sign In',
+    canonicalUrl: `${baseUrl}/admin/login`,
+    noindex: true,
+    contentSummary: 'Authorized seller authentication portal.',
   },
 
   // 3. Preserved Core Hub & Content Pages
@@ -1344,7 +1392,7 @@ function generateStaticRoutes() {
 
 // Generate clean, canonical XML sitemap (excludes /admin and non-canonical aliases)
 function generateSitemapXml() {
-  const today = '2026-11-11';
+  const today = new Date().toISOString().slice(0, 10);
 
   interface SitemapEntry {
     loc: string;
@@ -1361,12 +1409,16 @@ function generateSitemapXml() {
     }
   };
 
-  // 1. Core Storefront & Educational Hub Pages (admin intentionally excluded)
+  // 1. Core Storefront & Educational Hub Pages (/admin & /admin/login intentionally excluded)
   const corePaths = [
     '', // Storefront Homepage (/)
     'men',
     'women',
     'children',
+    'collections/summer-outfits',
+    'collections/winter-outfits',
+    'collections/fabrics',
+    'collections/other',
     'fabric-guides',
     'affiliate-disclosure',
     'articles',
@@ -1441,7 +1493,91 @@ function generateSitemapXml() {
   fs.writeFileSync(distSitemap, xml, 'utf8');
 
   console.log(`Successfully generated sitemap.xml with ${sitemapEntries.length} canonical URLs!`);
+  return today;
+}
+
+// Generate Google Image Sitemap for articles and key brand imagery
+function generateImageSitemapXml(today: string) {
+  const escapeXml = (str: string) =>
+    str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+
+  let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+  xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n';
+  xml += '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n';
+
+  // Brand emblem on homepage
+  xml += '  <url>\n';
+  xml += `    <loc>${baseUrl}/</loc>\n`;
+  xml += '    <image:image>\n';
+  xml += `      <image:loc>${baseUrl}/icon-512x512.png</image:loc>\n`;
+  xml += '      <image:title>Elite Fabrics — Fashion, Fabrics &amp; Outfits</image:title>\n';
+  xml += '      <image:caption>Official Elite Fabrics luxury emblem for fashion, fabrics, and outfits storefront</image:caption>\n';
+  xml += '    </image:image>\n';
+  xml += '  </url>\n';
+
+  let imageCount = 1;
+  for (const a of ARTICLES) {
+    if (!a.featuredImage || !a.featuredImage.startsWith('https://')) continue;
+    xml += '  <url>\n';
+    xml += `    <loc>${baseUrl}/articles/${escapeXml(a.slug)}</loc>\n`;
+    xml += '    <image:image>\n';
+    xml += `      <image:loc>${escapeXml(a.featuredImage)}</image:loc>\n`;
+    xml += `      <image:title>${escapeXml(a.title)}</image:title>\n`;
+    if (a.imageCaption || a.imageAlt) {
+      xml += `      <image:caption>${escapeXml(a.imageCaption || a.imageAlt)}</image:caption>\n`;
+    }
+    xml += '    </image:image>\n';
+    xml += '  </url>\n';
+    imageCount++;
+  }
+
+  for (const f of FABRICS) {
+    if (!f.image || !f.image.startsWith('https://')) continue;
+    xml += '  <url>\n';
+    xml += `    <loc>${baseUrl}/fabric/${escapeXml(f.slug)}</loc>\n`;
+    xml += '    <image:image>\n';
+    xml += `      <image:loc>${escapeXml(f.image)}</image:loc>\n`;
+    xml += `      <image:title>${escapeXml(f.name)} Fabric Profile</image:title>\n`;
+    if (f.imageCaption || f.imageAlt) {
+      xml += `      <image:caption>${escapeXml(f.imageCaption || f.imageAlt)}</image:caption>\n`;
+    }
+    xml += '    </image:image>\n';
+    xml += '  </url>\n';
+    imageCount++;
+  }
+
+  xml += '</urlset>\n';
+
+  fs.writeFileSync(path.join(rootDir, 'public', 'image-sitemap.xml'), xml, 'utf8');
+  fs.writeFileSync(path.join(distDir, 'image-sitemap.xml'), xml, 'utf8');
+  console.log(`Successfully generated image-sitemap.xml with ${imageCount} verified HTTPS images!`);
+}
+
+// Generate Sitemap Index referencing sitemap.xml and image-sitemap.xml
+function generateSitemapIndexXml(today: string) {
+  let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+  xml += '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+  xml += '  <sitemap>\n';
+  xml += `    <loc>${baseUrl}/sitemap.xml</loc>\n`;
+  xml += `    <lastmod>${today}</lastmod>\n`;
+  xml += '  </sitemap>\n';
+  xml += '  <sitemap>\n';
+  xml += `    <loc>${baseUrl}/image-sitemap.xml</loc>\n`;
+  xml += `    <lastmod>${today}</lastmod>\n`;
+  xml += '  </sitemap>\n';
+  xml += '</sitemapindex>\n';
+
+  fs.writeFileSync(path.join(rootDir, 'public', 'sitemap-index.xml'), xml, 'utf8');
+  fs.writeFileSync(path.join(distDir, 'sitemap-index.xml'), xml, 'utf8');
+  console.log(`Successfully generated sitemap-index.xml (${today})!`);
 }
 
 generateStaticRoutes();
-generateSitemapXml();
+const generatedDate = generateSitemapXml();
+generateImageSitemapXml(generatedDate);
+generateSitemapIndexXml(generatedDate);

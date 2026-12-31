@@ -30,14 +30,14 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
             <span>Editorial &amp; Reader Inquiries</span>
           </div>
           <span className="text-xs text-[#7A7266] font-mono">
-            Last Updated: September 28, 2026 • By Elite Fabrics Editorial Desk
+            Last Updated: December 31, 2026 • By Elite Fabrics Editorial Desk
           </span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-serif-heading font-bold text-[#1C1C1C]">
           Contact Elite Fabrics
         </h1>
         <p className="text-sm sm:text-base text-[#5E574D] leading-relaxed max-w-2xl">
-          Elite Fabrics is an independent, non-commercial educational resource dedicated to fiber science and weaving heritage. Have a question about fabric properties, textile testing standards, or suggestions for an article? We welcome reader feedback, academic inquiries, and factual correction notices.
+          Elite Fabrics combines a curated affiliate fashion and outfits storefront with an independent textile knowledge library. Reach out with questions about our clothing guides, fabric properties, textile tools, affiliate disclosures, or article corrections.
         </p>
       </div>
 
@@ -53,18 +53,26 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
                 Thank You For Your Message
               </h2>
               <p className="text-sm text-[#5E584E] max-w-md mx-auto leading-relaxed">
-                Your inquiry has been received by our editorial team. We typically respond within 24 to 48 business hours.
+                Please note this form prepares your inquiry locally in your browser rather than sending via an automated mail server. To ensure immediate delivery to our desk, click the email button below or message us on WhatsApp.
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSubmitted(false);
-                  setFormData({ name: '', email: '', subject: 'General Question', message: '' });
-                }}
-                className="mt-4 px-4 py-2 bg-[#FAF8F5] border border-[#DDD5C7] rounded text-xs font-semibold text-[#1C1C1C] hover:bg-[#F2EDE4]"
-              >
-                Send Another Message
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <a
+                  href={`mailto:editorial@elitefabrics.online?subject=${encodeURIComponent(formData.subject)}&body=${encodeURIComponent(`Name: ${formData.name}\nEmail: ${formData.email}\n\n${formData.message}`)}`}
+                  className="px-4 py-2 bg-[#1C1C1C] hover:bg-[#333333] text-white rounded text-xs font-semibold transition-colors"
+                >
+                  Open in Email App
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubmitted(false);
+                    setFormData({ name: '', email: '', subject: 'General Question', message: '' });
+                  }}
+                  className="px-4 py-2 bg-[#FAF8F5] border border-[#DDD5C7] rounded text-xs font-semibold text-[#1C1C1C] hover:bg-[#F2EDE4] cursor-pointer"
+                >
+                  Reset Form
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -167,9 +175,9 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
               <div className="flex items-start gap-3">
                 <Mail className="w-4 h-4 text-[#9E472A] shrink-0 mt-0.5" />
                 <div>
-                  <strong className="block text-[#1C1C1C]">Direct Point of Contact:</strong>
-                  <a href="mailto:hsiddique0321@gmail.com" className="text-[#9E472A] hover:underline font-mono">
-                    hsiddique0321@gmail.com
+                  <strong className="block text-[#1C1C1C]">Store &amp; Partnerships:</strong>
+                  <a href="mailto:contact@elitefabrics.online" className="text-[#9E472A] hover:underline font-mono">
+                    contact@elitefabrics.online
                   </a>
                 </div>
               </div>
@@ -213,11 +221,11 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
             </a>
           </div>
 
-          {/* Non-commercial reminder */}
+          {/* Storefront & Affiliate Notice */}
           <div className="p-4 bg-[#FAF8F5] border border-[#E8E2D9] rounded-lg text-xs text-[#6B6355] leading-relaxed space-y-1">
-            <p className="font-semibold text-[#1C1C1C]">Non-Commercial Policy</p>
+            <p className="font-semibold text-[#1C1C1C]">Affiliate Storefront &amp; Editorial Note</p>
             <p>
-              Elite Fabrics is an independent educational publication. We do not sell textiles, apparel, or sewing equipment.
+              Elite Fabrics does not process on-site payments, hold retail inventory, or handle order shipping. Purchases initiated through &ldquo;Shop Now&rdquo; links are completed directly on Amazon.
             </p>
           </div>
         </div>

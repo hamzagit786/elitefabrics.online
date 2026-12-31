@@ -7,6 +7,7 @@
 4. **Affiliate Link Safety:** `affiliateUrl` may only be `""` (unavailable) or an `https://` URL up to 1000 characters (`javascript:`, `data:`, `http:` are rejected).
 5. **Immutable Creator & Temporal Integrity:** `createdAt` and `ownerUid` must equal `request.time` and `request.auth.uid` on creation and remain immutable on update. `updatedAt` must always equal `request.time`.
 6. **Master Gate & Relational Sync:** Subcollection `/products/{productId}/images/{imageId}` requires the parent `/products/{productId}` document to exist (or be created atomically in the same batch via `existsAfter`), validates `incoming().productId == productId`, and bounds arrays/strings to prevent denial-of-wallet payload poisoning.
+7. **Marketplace Categories & Optional URLs:** `/categories/{categoryId}` allows public `get`/`list` of non-sensitive storefront category labels and restricts `create`/`update`/`delete` strictly to verified admins (`isAdmin()`). Optional product fields (`storeCategory`, `amazonProductUrl`, `videoUrl`, `priceVerifiedDate`) enforce slug/HTTPS/length validation; no client-side secrets or unauthorized scraping are permitted.
 
 ## 2. Adversarial "Dirty Dozen" Payloads
 
@@ -24,3 +25,6 @@
 | 10 | Array Explosion Poisoning | Write `/products/prod_6` with `colors` array containing 25 items (> max 20) | `PERMISSION_DENIED` |
 | 11 | Client-Forged Timestamp | Write `/products/prod_7` with `createdAt: Timestamp.fromDate(new Date('2020-01-01'))` | `PERMISSION_DENIED` |
 | 12 | Orphaned Image Write | Create `/products/missing_parent/images/img_1` when parent `/products/missing_parent` does not exist | `PERMISSION_DENIED` |
+| 13 | Unauthorized Category Write | Anonymous or non-admin user attempts to create/update/delete `/categories/summer-outfits` | `PERMISSION_DENIED` |
+| 14 | Unsafe Video/Amazon URL | Write `/products/prod_8` with `videoUrl: "javascript:alert(1)"` or `amazonProductUrl: "http://evil.test"` | `PERMISSION_DENIED` |
+

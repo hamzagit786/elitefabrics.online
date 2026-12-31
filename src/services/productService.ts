@@ -1,12 +1,15 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDocs,
   limit,
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   Timestamp,
+  updateDoc,
   where,
   writeBatch,
   Unsubscribe,
@@ -18,11 +21,14 @@ import {
   ProductCategory,
   ProductCurrency,
   ProductImageItem,
+  ProductSeason,
+  StoreCategoryItem,
 } from '../types';
 import {
   calculateDiscountPercent,
   createThumbnailFromSource,
   isValidAmazonAffiliateUrl,
+  isValidVideoUrl,
   slugifyProductName,
 } from '../utils/storeHelpers';
 
@@ -41,15 +47,25 @@ export interface SaveProductInput {
   name: string;
   slug: string;
   category: ProductCategory;
+  storeCategory?: string;
   collectionTag: string;
   description: string;
   fabricNote: string;
+  subcategory?: string;
+  productType?: string;
+  season?: ProductSeason;
+  brand?: string;
+  material?: string;
+  features?: string[];
   colors: string[];
   sizes: string[];
   currency: ProductCurrency;
   regularPrice: number;
   salePrice?: number | null;
+  amazonProductUrl?: string;
   affiliateUrl: string;
+  videoUrl?: string;
+  priceVerifiedDate?: string;
   availability: ProductAvailability;
   published: boolean;
   featured: boolean;
@@ -79,16 +95,26 @@ function mapDocToProduct(id: string, data: Record<string, any>): Product {
     slug: String(data.slug || ''),
     name: String(data.name || ''),
     category: (data.category as ProductCategory) || 'women',
+    storeCategory: data.storeCategory ? String(data.storeCategory) : 'other',
     collectionTag: String(data.collectionTag || ''),
     description: String(data.description || ''),
     fabricNote: String(data.fabricNote || ''),
+    subcategory: data.subcategory ? String(data.subcategory) : '',
+    productType: data.productType ? String(data.productType) : '',
+    season: (['Summer', 'Winter', 'All Season'].includes(String(data.season || '')) ? String(data.season) : '') as ProductSeason,
+    brand: data.brand ? String(data.brand) : '',
+    material: data.material ? String(data.material) : '',
+    features: Array.isArray(data.features) ? data.features.map(String).filter(Boolean).slice(0, 12) : [],
     colors: Array.isArray(data.colors) ? data.colors.map(String) : [],
     sizes: Array.isArray(data.sizes) ? data.sizes.map(String) : [],
     currency: (data.currency as ProductCurrency) || 'USD',
     regularPrice,
     salePrice,
     discountPercent,
+    amazonProductUrl: String(data.amazonProductUrl || ''),
     affiliateUrl: String(data.affiliateUrl || ''),
+    videoUrl: String(data.videoUrl || ''),
+    priceVerifiedDate: String(data.priceVerifiedDate || ''),
     availability: (data.availability as ProductAvailability) || 'in_stock',
     primaryImage: String(data.primaryImage || ''),
     imageCount: Number(data.imageCount) || 0,
@@ -255,6 +281,19 @@ export async function saveProductWithImages(
     throw new Error('Affiliate link must be a valid https:// URL (e.g. https://www.amazon.com/...).');
   }
 
+  const trimmedAmazonUrl = (input.amazonProductUrl || '').trim().slice(0, 1000);
+  if (trimmedAmazonUrl && !isValidAmazonAffiliateUrl(trimmedAmazonUrl)) {
+    throw new Error('Amazon product URL must be a valid https:// link.');
+  }
+
+  const trimmedVideoUrl = (input.videoUrl || '').trim().slice(0, 1000);
+  if (trimmedVideoUrl && !isValidVideoUrl(trimmedVideoUrl)) {
+    throw new Error('Product video URL must be a valid https:// link.');
+  }
+
+  const storeCategorySlug = slugifyProductName(input.storeCategory || 'other').slice(0, 80) || 'other';
+  const priceVerifiedDate = (input.priceVerifiedDate || '').trim().slice(0, 40);
+
   let slug = slugifyProductName(input.slug || name).slice(0, 160);
   const colliding = existingProductsCatalog.some(
     (p) => p.slug === slug && p.id !== input.existingProductId
@@ -286,22 +325,35 @@ export async function saveProductWithImages(
 
   const colors = input.colors.map((c) => c.trim().slice(0, 60)).filter(Boolean).slice(0, 20);
   const sizes = input.sizes.map((s) => s.trim().slice(0, 40)).filter(Boolean).slice(0, 20);
+  const features = (input.features || []).map((f) => f.trim().slice(0, 160)).filter(Boolean).slice(0, 12);
+  const validSeason: ProductSeason =
+    input.season === 'Summer' || input.season === 'Winter' || input.season === 'All Season' ? input.season : '';
 
   const productPayload: Record<string, any> = {
     id: productId,
     slug,
     name,
     category: input.category,
+    storeCategory: storeCategorySlug,
     collectionTag: input.collectionTag.trim().slice(0, 80),
     description,
     fabricNote: input.fabricNote.trim().slice(0, 600),
+    subcategory: (input.subcategory || '').trim().slice(0, 80),
+    productType: (input.productType || '').trim().slice(0, 80),
+    season: validSeason,
+    brand: (input.brand || '').trim().slice(0, 80),
+    material: (input.material || '').trim().slice(0, 200),
+    features,
     colors,
     sizes,
     currency: input.currency,
     regularPrice,
     salePrice,
     discountPercent,
+    amazonProductUrl: trimmedAmazonUrl,
     affiliateUrl: trimmedAff,
+    videoUrl: trimmedVideoUrl,
+    priceVerifiedDate,
     availability: input.availability,
     primaryImage,
     imageCount: orderedImages.length,
@@ -441,5 +493,105 @@ export async function deleteProductWithImages(productId: string): Promise<void> 
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `products/${productId}`);
+  }
+}
+
+// ==========================================
+// STORE CATEGORIES (/categories/{categoryId})
+// ==========================================
+
+export function subscribeCategories(
+  onUpdate: (categories: StoreCategoryItem[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'categories';
+  return onSnapshot(
+    collection(db, path),
+    (snapshot) => {
+      const items: StoreCategoryItem[] = snapshot.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          slug: String(data.slug || d.id),
+          name: String(data.name || ''),
+          description: String(data.description || ''),
+          ownerUid: String(data.ownerUid || ''),
+          createdAtMs: toMillis(data.createdAt),
+          updatedAtMs: toMillis(data.updatedAt),
+        };
+      });
+      items.sort((a, b) => a.name.localeCompare(b.name));
+      onUpdate(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) {
+          onError(wrapped);
+        }
+      }
+    }
+  );
+}
+
+export async function saveStoreCategory(input: {
+  name: string;
+  slug?: string;
+  description?: string;
+  isUpdate?: boolean;
+}): Promise<string> {
+  const user = auth.currentUser;
+  if (!isVerifiedAdminUser(user) || !user) {
+    throw new Error('Unauthorized: Admin sign-in required.');
+  }
+
+  const name = input.name.trim().slice(0, 80);
+  if (name.length < 2) {
+    throw new Error('Category name must be at least 2 characters.');
+  }
+
+  const slug = slugifyProductName(input.slug || name).slice(0, 80);
+  if (slug.length < 1) {
+    throw new Error('Please enter a valid category slug.');
+  }
+
+  const description = (input.description || '').trim().slice(0, 400);
+  const ref = doc(db, 'categories', slug);
+
+  try {
+    if (input.isUpdate) {
+      await updateDoc(ref, {
+        name,
+        description,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        id: slug,
+        slug,
+        name,
+        description,
+        ownerUid: user.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return slug;
+  } catch (error) {
+    handleFirestoreError(error, input.isUpdate ? OperationType.UPDATE : OperationType.CREATE, `categories/${slug}`);
+  }
+}
+
+export async function deleteStoreCategory(categoryId: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!isVerifiedAdminUser(user)) {
+    throw new Error('Unauthorized: Admin sign-in required.');
+  }
+
+  try {
+    await deleteDoc(doc(db, 'categories', categoryId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `categories/${categoryId}`);
   }
 }

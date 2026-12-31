@@ -66,7 +66,7 @@ function validateProductWrite(
 
   if (payload.id !== productId || !isValidSlug(payload.slug)) return 'PERMISSION_DENIED';
   if (typeof payload.name !== 'string' || payload.name.length < 2 || payload.name.length > 160) return 'PERMISSION_DENIED';
-  if (!['men', 'women', 'children'].includes(String(payload.category))) return 'PERMISSION_DENIED';
+  if (!['men', 'women', 'children', 'fabrics'].includes(String(payload.category))) return 'PERMISSION_DENIED';
   if (!Array.isArray(payload.colors) || payload.colors.length > 20) return 'PERMISSION_DENIED';
   if (!Array.isArray(payload.sizes) || payload.sizes.length > 20) return 'PERMISSION_DENIED';
 
@@ -170,7 +170,13 @@ function runSuite() {
   // 12. Orphaned Image check present in rules
   assert.ok(rulesText.includes('existsAfter(/databases/$(database)/documents/products/$(productId))'));
 
-  console.log('All 12 Dirty Dozen security assertions & rule static checks passed.');
+  // 13. Marketplace category collection & separate Amazon/Affiliate URL guards
+  assert.ok(rulesText.includes('match /categories/{categoryId}'), 'Rules must secure /categories');
+  assert.ok(rulesText.includes('isValidCategory(incoming(), categoryId)'), 'Categories must validate schema');
+  assert.ok(rulesText.includes('amazonProductUrl'), 'Rules must validate separate amazonProductUrl');
+  assert.ok(rulesText.includes('storeCategory'), 'Rules must validate storeCategory');
+
+  console.log('All 12 Dirty Dozen security assertions & marketplace category rule checks passed.');
 }
 
 runSuite();

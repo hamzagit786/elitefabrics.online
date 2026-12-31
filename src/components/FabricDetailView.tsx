@@ -651,7 +651,7 @@ export const FabricDetailView: React.FC<FabricDetailViewProps> = ({
             <BookOpen className="w-4 h-4 text-[#9E472A]" /> Continue Exploring Textile Knowledge
           </h3>
           <p className="text-[#5C5549] leading-relaxed">
-            Deepen your textile expertise with our non-commercial research guides and historical archives:
+            Deepen your textile expertise with our independent research guides and historical archives:
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
             <a

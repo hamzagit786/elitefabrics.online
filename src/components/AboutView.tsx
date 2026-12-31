@@ -40,7 +40,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
         </p>
         <div className="p-4 bg-[#FAF8F5] border border-[#E8E2D9] rounded-lg text-xs space-y-1.5 text-[#524B42]">
           <strong className="text-[#1C1C1C] block text-sm">Our Core Transparency &amp; Quality Commitments:</strong>
-          <div>• <strong>Open-Access Textile Library:</strong> All 38+ fabric profiles, 69+ articles, 20 comparisons, and 12 textile calculators remain completely free to use with no paywalls.</div>
+          <div>• <strong>Open-Access Textile Library:</strong> All 38+ fabric profiles, 77+ articles, 20 comparisons, and 12 textile calculators remain completely free to use with no paywalls.</div>
           <div>• <strong>Amazon Associates Participation:</strong> As an Amazon Associate, Elite Fabrics earns from qualifying purchases completed through outbound &ldquo;Shop Now&rdquo; links—without adding any extra cost to visitors. We do not operate an on-site payment checkout.</div>
           <div>• <strong>Editorially Independent Research:</strong> Our textile ratings, shrinkage formulas, and fiber profiles are grounded in published testing standards from <strong>ASTM International</strong>, <strong>ISO</strong>, <strong>AATCC</strong>, and the <strong>USDA Cotton Standards</strong>, strictly separated from affiliate storefront curation.</div>
         </div>
@@ -62,15 +62,15 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
             <span className="font-semibold text-[#1C1C1C] block text-sm mb-1">Hamza Siddique</span>
             <span className="text-[#9E472A] font-semibold block mb-2">Publisher &amp; Lead Researcher</span>
             <p className="text-[#5C5549] leading-relaxed">
-              Curates technical guides, maintains calculation tools, coordinates primary research across historic weaving districts (Multan, Kamalia, Haripur), and ensures strict compliance with non-commercial educational standards.
+              Curates technical guides, maintains calculation tools, coordinates primary research across historic weaving districts (Multan, Kamalia, Haripur), and maintains independent editorial standards.
             </p>
           </div>
           <div className="space-y-2 border-t sm:border-t-0 sm:border-l border-[#E2DBD0] pt-3 sm:pt-0 sm:pl-4">
             <span className="font-semibold text-[#1C1C1C] block">Direct Contact:</span>
             <div className="flex items-center gap-1.5 text-[#3A352E]">
               <Mail className="w-3.5 h-3.5 text-[#9E472A]" />
-              <a href="mailto:hsiddique0321@gmail.com" className="font-mono text-[#9E472A] underline hover:text-[#7A3620]">
-                hsiddique0321@gmail.com
+              <a href="mailto:contact@elitefabrics.online" className="font-mono text-[#9E472A] underline hover:text-[#7A3620]">
+                contact@elitefabrics.online
               </a>
             </div>
             <div className="flex items-center gap-1.5 text-[#3A352E]">
@@ -208,7 +208,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
       <div className="p-6 bg-[#FAF8F5] border border-[#E8E2D9] rounded-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="text-xs text-[#5E574D]">
           <p className="font-semibold text-sm text-[#1C1C1C]">Found a Factual Discrepancy or Have Feedback?</p>
-          <p>We review technical corrections and suggestions with utmost gratitude. Email <a href="mailto:hsiddique0321@gmail.com" className="font-mono text-[#9E472A] underline font-semibold">hsiddique0321@gmail.com</a>.</p>
+          <p>We review technical corrections and suggestions with utmost gratitude. Email <a href="mailto:editorial@elitefabrics.online" className="font-mono text-[#9E472A] underline font-semibold">editorial@elitefabrics.online</a>.</p>
         </div>
         <button
           onClick={() => onNavigate('contact')}

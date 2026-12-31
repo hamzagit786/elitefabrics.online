@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import { auth } from './firebase';
-import { subscribePublishedProducts } from './services/productService';
-import { Product } from './types';
+import { subscribeCategories, subscribePublishedProducts } from './services/productService';
+import { Product, StoreCategoryItem } from './types';
+import { getStoreCategoryLabel, mergeStoreCategories } from './utils/storeHelpers';
 
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -11,6 +10,7 @@ import { StoreHomeView } from './components/store/StoreHomeView';
 import { CategoryStoreView } from './components/store/CategoryStoreView';
 import { ProductDetailView } from './components/store/ProductDetailView';
 import { AdminDashboardView } from './components/admin/AdminDashboardView';
+import { AdminLoginView } from './components/admin/AdminLoginView';
 import { AffiliateDisclosureView } from './components/AffiliateDisclosureView';
 
 import { FabricLibraryView } from './components/FabricLibraryView';
@@ -121,6 +121,24 @@ export function resolveRouteState(pathname: string, hash: string): ResolvedRoute
     };
   }
 
+  // Storefront Collection / Category pages (/collections/:slug)
+  if (view === 'collections' || view === 'collection') {
+    if (slug) {
+      return {
+        view: 'collection',
+        slug,
+        hadHash: hadHash || view === 'collection',
+        canonicalPath: `/collections/${slug}`,
+      };
+    }
+    return {
+      view: 'collection',
+      slug: 'summer-outfits',
+      hadHash: true,
+      canonicalPath: '/collections/summer-outfits',
+    };
+  }
+
   // Preserved Textile Hub Showcase (/fabric-guides)
   if (view === 'fabric-guides') {
     if (slug) {
@@ -144,8 +162,16 @@ export function resolveRouteState(pathname: string, hash: string): ResolvedRoute
     };
   }
 
-  // Restricted Admin Catalog Console
+  // Restricted Seller Center Login & Dashboard (/admin/login & /admin)
   if (view === 'admin') {
+    if (slug === 'login') {
+      return {
+        view: 'admin-login',
+        slug: '',
+        hadHash,
+        canonicalPath: '/admin/login',
+      };
+    }
     return {
       view: 'admin',
       slug: '',
@@ -435,13 +461,11 @@ export default function App() {
     return resolveRouteState(window.location.pathname, window.location.hash).slug;
   });
 
-  // Live Published Storefront Products from Firestore
+  // Live Published Storefront Products & Categories from Firestore
   const [publishedProducts, setPublishedProducts] = useState<Product[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState<boolean>(true);
-
-  // Firebase Admin Authentication Session
-  const [authUser, setAuthUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [customCategories, setCustomCategories] = useState<StoreCategoryItem[]>([]);
+  const storeCategories = mergeStoreCategories(customCategories);
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSavedDrawerOpen, setIsSavedDrawerOpen] = useState(false);
@@ -454,16 +478,7 @@ export default function App() {
     }
   });
 
-  // Subscribe to Firebase Authentication State
-  useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-      setAuthUser(user);
-      setAuthReady(true);
-    });
-    return () => unsubscribeAuth();
-  }, []);
-
-  // Subscribe to Published Storefront Catalog (real-time Firestore updates)
+  // Subscribe to Published Storefront Catalog & Store Categories (real-time Firestore updates)
   useEffect(() => {
     setIsLoadingProducts(true);
     const unsubscribeCatalog = subscribePublishedProducts(
@@ -475,7 +490,16 @@ export default function App() {
         setIsLoadingProducts(false);
       }
     );
-    return () => unsubscribeCatalog();
+    const unsubscribeCategories = subscribeCategories(
+      (cats) => setCustomCategories(cats),
+      () => {
+        // Default categories remain active even if collection is empty
+      }
+    );
+    return () => {
+      unsubscribeCatalog();
+      unsubscribeCategories();
+    };
   }, []);
 
   // Save Bookmarks to LocalStorage
@@ -526,7 +550,7 @@ export default function App() {
 
     if (currentView === 'home') {
       updateDocumentSEO({
-        title: 'Elite Fabrics – Fashion, Fabrics & Outfits',
+        title: 'Elite Fabrics | Fashion, Fabrics & Outfits',
         description:
           "Explore curated men's, women's, and children's fashion and outfits at Elite Fabrics, paired with our complete textile encyclopedia, fabric comparisons, and GSM calculators.",
         canonicalUrl: `${baseUrl}/`,
@@ -551,7 +575,7 @@ export default function App() {
             '@id': `${baseUrl}/#organization`,
             name: 'Elite Fabrics',
             url: `${baseUrl}/`,
-            logo: `${baseUrl}/favicon.svg`,
+            logo: `${baseUrl}/icon-512x512.png`,
             description:
               'Fashion, Fabrics & Outfits storefront and independent textile knowledge platform covering natural fibers, heritage weaves, and garment care.',
           },
@@ -673,11 +697,25 @@ export default function App() {
           'Commercial transparency disclosure regarding Elite Fabrics participation in the Amazon Services LLC Associates Program and editorial independence.',
         canonicalUrl: `${baseUrl}/affiliate-disclosure`,
       });
+    } else if (currentView === 'collection') {
+      const label = getStoreCategoryLabel(currentSlug, storeCategories);
+      updateDocumentSEO({
+        title: `${label} Collection | Elite Fabrics`,
+        description: `Explore curated ${label.toLowerCase()} selections at Elite Fabrics, chosen for weave quality, comfort, and seasonal versatility.`,
+        canonicalUrl: `${baseUrl}/collections/${currentSlug || 'summer-outfits'}`,
+      });
     } else if (currentView === 'admin') {
       updateDocumentSEO({
-        title: 'Store Catalog Admin | Elite Fabrics',
+        title: 'Seller Center | Elite Fabrics',
         description: 'Authorized store catalog administration console.',
         canonicalUrl: `${baseUrl}/admin`,
+        noindex: true,
+      });
+    } else if (currentView === 'admin-login') {
+      updateDocumentSEO({
+        title: 'Seller Center Sign In | Elite Fabrics',
+        description: 'Authorized seller authentication portal.',
+        canonicalUrl: `${baseUrl}/admin/login`,
         noindex: true,
       });
     } else if (currentView === 'fabric' && currentSlug) {
@@ -1148,7 +1186,7 @@ export default function App() {
       });
     } else {
       updateDocumentSEO({
-        title: 'Elite Fabrics – Fashion, Fabrics & Outfits',
+        title: 'Elite Fabrics | Fashion, Fabrics & Outfits',
         description:
           "Explore curated men's, women's, and children's fashion and outfits at Elite Fabrics, paired with our complete textile encyclopedia, fabric comparisons, and GSM calculators.",
         canonicalUrl: `${baseUrl}/`,
@@ -1172,6 +1210,10 @@ export default function App() {
     let targetRoute = view;
     if (view === 'article' || view === 'blog') {
       targetRoute = 'articles';
+    } else if (view === 'admin-login') {
+      targetRoute = 'admin/login';
+    } else if (view === 'collection') {
+      targetRoute = 'collections';
     }
 
     const internalView =
@@ -1225,35 +1267,51 @@ export default function App() {
     ? ARTICLES.find((a) => a.slug === currentSlug) || ARTICLES[0]
     : ARTICLES[0];
 
+  const isSellerRoute = currentView === 'admin' || currentView === 'admin-login';
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#1C1C1C] font-sans antialiased selection:bg-[#EBDDCF] selection:text-[#1C1C1C]">
-      {/* Unified Header */}
-      <Header
-        currentView={currentView}
-        onNavigate={navigateTo}
-        onOpenSearch={() => setIsSearchOpen(true)}
-        savedCount={savedItems.length}
-        onOpenSaved={() => setIsSavedDrawerOpen(true)}
-      />
+    <div className="min-h-screen flex flex-col bg-[#F8F9FB] text-[#0F1115] font-sans antialiased selection:bg-[#C81E2B]/15 selection:text-[#C81E2B]">
+      {/* Unified Storefront Header (hidden inside private Seller Center) */}
+      {!isSellerRoute && (
+        <Header
+          currentView={currentView}
+          onNavigate={navigateTo}
+          onOpenSearch={() => setIsSearchOpen(true)}
+          savedCount={savedItems.length}
+          onOpenSaved={() => setIsSavedDrawerOpen(true)}
+        />
+      )}
 
       {/* Main View Router */}
       <main className="flex-1">
-        {/* NEW PRIMARY STOREFRONT ROOT */}
+        {/* NEW PRIMARY MARKETPLACE HOMEPAGE */}
         {currentView === 'home' && (
           <StoreHomeView
             products={publishedProducts}
-            isLoadingProducts={isLoadingProducts}
+            loading={isLoadingProducts}
+            storeCategories={storeCategories}
             onNavigate={navigateTo}
-            onOpenSearch={() => setIsSearchOpen(true)}
           />
         )}
 
-        {/* STOREFRONT CATEGORY PAGES */}
+        {/* STOREFRONT DEPARTMENT PAGES (/men, /women, /children) */}
         {(currentView === 'men' || currentView === 'women' || currentView === 'children') && (
           <CategoryStoreView
             category={currentView}
             products={publishedProducts}
-            isLoadingProducts={isLoadingProducts}
+            loading={isLoadingProducts}
+            storeCategories={storeCategories}
+            onNavigate={navigateTo}
+          />
+        )}
+
+        {/* STOREFRONT COLLECTION / CATEGORY PAGES (/collections/:slug) */}
+        {currentView === 'collection' && (
+          <CategoryStoreView
+            collectionSlug={currentSlug || 'summer-outfits'}
+            products={publishedProducts}
+            loading={isLoadingProducts}
+            storeCategories={storeCategories}
             onNavigate={navigateTo}
           />
         )}
@@ -1263,7 +1321,7 @@ export default function App() {
           <ProductDetailView
             slug={currentSlug}
             products={publishedProducts}
-            isLoadingProducts={isLoadingProducts}
+            storeCategories={storeCategories}
             onNavigate={navigateTo}
           />
         )}
@@ -1281,13 +1339,14 @@ export default function App() {
           <AffiliateDisclosureView onNavigate={navigateTo} />
         )}
 
-        {/* PRIVATE ADMIN PORTAL (/admin) */}
+        {/* PRIVATE SELLER CENTER LOGIN (/admin/login) */}
+        {currentView === 'admin-login' && (
+          <AdminLoginView onNavigate={navigateTo} />
+        )}
+
+        {/* PRIVATE SELLER CENTER DASHBOARD (/admin) */}
         {currentView === 'admin' && (
-          <AdminDashboardView
-            user={authUser}
-            authReady={authReady}
-            onNavigate={navigateTo}
-          />
+          <AdminDashboardView onNavigate={navigateTo} />
         )}
 
         {/* PRESERVED TEXTILE GUIDES, LIBRARY, COMPARISONS & UTILITIES */}
@@ -1406,29 +1465,33 @@ export default function App() {
         {currentView === '404' && <NotFoundView onNavigate={navigateTo} />}
       </main>
 
-      {/* Unified Footer */}
-      <Footer onNavigate={navigateTo} />
+      {/* Unified Storefront Footer (hidden inside private Seller Center) */}
+      {!isSellerRoute && <Footer onNavigate={navigateTo} />}
 
-      {/* Cookie & Privacy Consent Banner (suppressed inside private /admin portal) */}
-      {currentView !== 'admin' && <CookieConsentBanner onNavigate={navigateTo} />}
+      {/* Cookie & Privacy Consent Banner (suppressed inside private /admin & /admin/login) */}
+      {!isSellerRoute && <CookieConsentBanner onNavigate={navigateTo} />}
 
       {/* Unified Search Modal across Live Products & Textile Encyclopedia */}
-      <SearchModal
-        isOpen={isSearchOpen}
-        onClose={() => setIsSearchOpen(false)}
-        onNavigate={navigateTo}
-        products={publishedProducts}
-      />
+      {!isSellerRoute && (
+        <SearchModal
+          isOpen={isSearchOpen}
+          onClose={() => setIsSearchOpen(false)}
+          onNavigate={navigateTo}
+          products={publishedProducts}
+        />
+      )}
 
       {/* Saved Bookmarks Drawer */}
-      <SavedArticlesDrawer
-        isOpen={isSavedDrawerOpen}
-        onClose={() => setIsSavedDrawerOpen(false)}
-        savedItems={savedItems}
-        onRemoveItem={handleRemoveSaved}
-        onClearAll={handleClearSaved}
-        onNavigate={navigateTo}
-      />
+      {!isSellerRoute && (
+        <SavedArticlesDrawer
+          isOpen={isSavedDrawerOpen}
+          onClose={() => setIsSavedDrawerOpen(false)}
+          savedItems={savedItems}
+          onRemoveItem={handleRemoveSaved}
+          onClearAll={handleClearSaved}
+          onNavigate={navigateTo}
+        />
+      )}
     </div>
   );
 }

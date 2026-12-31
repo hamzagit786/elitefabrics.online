@@ -1,247 +1,290 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { User } from 'firebase/auth';
+import { onAuthStateChanged, User } from 'firebase/auth';
 import {
+  AlertCircle,
+  ArrowDown,
   ArrowLeft,
-  ArrowRight,
-  Check,
+  ArrowUp,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Edit3,
   ExternalLink,
   Eye,
   EyeOff,
-  ImagePlus,
-  Loader2,
-  Lock,
+  FileText,
+  Image as ImageIcon,
+  Layers,
+  Link2,
   LogOut,
+  Package,
   Plus,
   Search,
   Star,
   Trash2,
   Upload,
 } from 'lucide-react';
-import {
-  ADMIN_EMAIL,
-  isVerifiedAdminUser,
-  signInWithAdminGoogle,
-  signOutAdmin,
-} from '../../firebase';
+import { auth, isVerifiedAdminUser, signOutAdmin } from '../../firebase';
 import {
   Product,
   ProductAvailability,
   ProductCategory,
   ProductCurrency,
+  ProductSeason,
+  StoreCategoryItem,
 } from '../../types';
 import {
   deleteProductWithImages,
+  deleteStoreCategory,
   fetchProductImages,
   ProductGalleryDraft,
   saveProductWithImages,
+  saveStoreCategory,
   subscribeAdminProducts,
+  subscribeCategories,
   toggleProductPublish,
 } from '../../services/productService';
 import {
-  AVAILABILITY_LABELS,
-  CATEGORY_LABELS,
-  CURRENCY_OPTIONS,
   calculateDiscountPercent,
+  CATEGORY_LABELS,
   compressImageFileToDataUri,
+  CURRENCY_OPTIONS,
   formatCurrencyPrice,
+  getStoreCategoryLabel,
   isValidAmazonAffiliateUrl,
+  isValidVideoUrl,
+  mergeStoreCategories,
   sanitizeListTags,
+  SEASON_OPTIONS,
   slugifyProductName,
 } from '../../utils/storeHelpers';
 
 interface AdminDashboardViewProps {
-  user: User | null;
-  authReady: boolean;
   onNavigate: (view: string, idOrSlug?: string) => void;
 }
 
-type AdminFilter = 'all' | 'men' | 'women' | 'children' | 'published' | 'drafts';
+type SellerTab = 'editor' | 'products' | 'drafts' | 'categories';
 
-const PRESET_COLORS = ['Black', 'White', 'Cream', 'Navy', 'Olive', 'Beige', 'Charcoal', 'Terracotta'];
-const PRESET_ADULT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
-const PRESET_KIDS_SIZES = ['2Y', '4Y', '6Y', '8Y', '10Y', '12Y'];
-
-interface FormState {
+interface ProductFormState {
   existingProductId?: string;
   existingOwnerUid?: string;
+  existingCreatedAtMs?: number;
   name: string;
   slug: string;
-  slugManuallyEdited: boolean;
-  category: ProductCategory;
-  collectionTag: string;
+  slugTouched: boolean;
   description: string;
+  category: ProductCategory;
+  storeCategory: string;
+  subcategory: string;
+  productType: string;
+  season: ProductSeason;
+  brand: string;
+  material: string;
+  featuresInput: string;
+  collectionTag: string;
   fabricNote: string;
-  colorsText: string;
-  sizesText: string;
+  colorsInput: string;
+  sizesInput: string;
   currency: ProductCurrency;
-  regularPriceText: string;
-  salePriceText: string;
+  sellingPrice: string;
+  originalPrice: string;
+  priceVerifiedDate: string;
   affiliateUrl: string;
+  videoUrl: string;
   availability: ProductAvailability;
+  seoTitle: string;
+  metaDescription: string;
   published: boolean;
   featured: boolean;
   newArrival: boolean;
-  seoTitle: string;
-  metaDescription: string;
-  images: ProductGalleryDraft[];
+  galleryImages: ProductGalleryDraft[];
 }
 
-function createEmptyForm(): FormState {
+const MAX_IMAGES_PER_PRODUCT = 12;
+
+function getTodayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function createEmptyForm(): ProductFormState {
   return {
     name: '',
     slug: '',
-    slugManuallyEdited: false,
-    category: 'women',
-    collectionTag: '',
+    slugTouched: false,
     description: '',
+    category: 'women',
+    storeCategory: 'summer-outfits',
+    subcategory: '',
+    productType: '',
+    season: '',
+    brand: '',
+    material: '',
+    featuresInput: '',
+    collectionTag: '',
     fabricNote: '',
-    colorsText: '',
-    sizesText: '',
+    colorsInput: '',
+    sizesInput: '',
     currency: 'USD',
-    regularPriceText: '',
-    salePriceText: '',
+    sellingPrice: '',
+    originalPrice: '',
+    priceVerifiedDate: getTodayIso(),
     affiliateUrl: '',
-    availability: 'in_stock',
+    videoUrl: '',
+    availability: 'check_amazon',
+    seoTitle: '',
+    metaDescription: '',
     published: true,
     featured: false,
     newArrival: true,
-    seoTitle: '',
-    metaDescription: '',
-    images: [],
+    galleryImages: [],
   };
 }
 
-export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
-  user,
-  authReady,
-  onNavigate,
-}) => {
-  const isAuthorized = isVerifiedAdminUser(user);
+function ensureSinglePrimary(images: ProductGalleryDraft[]): ProductGalleryDraft[] {
+  if (images.length === 0) return [];
+  const primaryIdx = images.findIndex((img) => img.isPrimary);
+  const chosenIdx = primaryIdx >= 0 ? primaryIdx : 0;
+  return images.map((img, idx) => ({
+    ...img,
+    isPrimary: idx === chosenIdx,
+  }));
+}
 
+export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ onNavigate }) => {
+  const [user, setUser] = useState<User | null>(auth.currentUser);
+  const [authReady, setAuthReady] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<SellerTab>('products');
   const [products, setProducts] = useState<Product[]>([]);
-  const [loadingCatalog, setLoadingCatalog] = useState(false);
-  const [authError, setAuthError] = useState('');
-  const [signingIn, setSigningIn] = useState(false);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [customCategories, setCustomCategories] = useState<StoreCategoryItem[]>([]);
 
-  const [mode, setMode] = useState<'list' | 'editor'>('list');
-  const [filterTab, setFilterTab] = useState<AdminFilter>('all');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [busyProductId, setBusyProductId] = useState<string | null>(null);
-  const [statusNotice, setStatusNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterDepartment, setFilterDepartment] = useState<'all' | ProductCategory>('all');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const [form, setForm] = useState<FormState>(createEmptyForm());
-  const [loadingEditorImages, setLoadingEditorImages] = useState(false);
+  const [form, setForm] = useState<ProductFormState>(createEmptyForm);
+  const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [imageUrlInput, setImageUrlInput] = useState('');
-  const [uploadingImages, setUploadingImages] = useState(false);
-  const [savingProduct, setSavingProduct] = useState(false);
-  const [formError, setFormError] = useState('');
+  const [showUrlAdder, setShowUrlAdder] = useState(false);
+  const [showOptionalDetails, setShowOptionalDetails] = useState(false);
+
+  const [banner, setBanner] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Category manager state
+  const [catName, setCatName] = useState('');
+  const [catSlug, setCatSlug] = useState('');
+  const [catDescription, setCatDescription] = useState('');
+  const [editingCatSlug, setEditingCatSlug] = useState<string | null>(null);
+  const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<string | null>(null);
+  const [savingCat, setSavingCat] = useState(false);
+
+  const allCategories = useMemo(
+    () => mergeStoreCategories(customCategories),
+    [customCategories]
+  );
+
+  // Guard: redirect unauthorized visitors cleanly to /admin/login
   useEffect(() => {
-    if (!authReady || !isAuthorized) {
-      setProducts([]);
-      return;
-    }
-    setLoadingCatalog(true);
-    const unsub = subscribeAdminProducts(
-      (list) => {
-        setProducts(list);
-        setLoadingCatalog(false);
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      if (!isVerifiedAdminUser(nextUser)) {
+        onNavigate('admin-login');
+      }
+    });
+    return () => unsub();
+  }, [onNavigate]);
+
+  // Subscribe to admin products & categories once verified
+  useEffect(() => {
+    if (!authReady || !isVerifiedAdminUser(user)) return;
+
+    setLoadingProducts(true);
+    const unsubProducts = subscribeAdminProducts(
+      (items) => {
+        setProducts(items);
+        setLoadingProducts(false);
       },
       (err) => {
-        setStatusNotice({
-          type: 'error',
-          message: `Database sync error: ${err.message}`,
-        });
-        setLoadingCatalog(false);
+        setBanner({ tone: 'error', text: err.message });
+        setLoadingProducts(false);
       }
     );
-    return () => unsub();
-  }, [authReady, isAuthorized]);
 
-  const stats = useMemo(() => {
-    const publishedCount = products.filter((p) => p.published).length;
-    const draftCount = products.length - publishedCount;
-    const discountedCount = products.filter((p) => p.discountPercent > 0).length;
-    return { total: products.length, publishedCount, draftCount, discountedCount };
-  }, [products]);
+    const unsubCats = subscribeCategories(
+      (items) => setCustomCategories(items),
+      () => {
+        // Built-in categories remain active
+      }
+    );
+
+    return () => {
+      unsubProducts();
+      unsubCats();
+    };
+  }, [authReady, user]);
+
+  // Live preview computed pricing
+  const previewSellingPrice = Number(form.sellingPrice) || 0;
+  const previewOriginalPrice = Number(form.originalPrice) || 0;
+  const previewRegular =
+    previewOriginalPrice > previewSellingPrice && previewSellingPrice > 0
+      ? previewOriginalPrice
+      : previewSellingPrice;
+  const previewDiscount = calculateDiscountPercent(previewRegular, previewSellingPrice);
+  const previewPrimaryImg =
+    form.galleryImages.find((i) => i.isPrimary)?.url || form.galleryImages[0]?.url || '';
+
+  const draftProducts = useMemo(() => products.filter((p) => !p.published), [products]);
+  const publishedCount = useMemo(() => products.filter((p) => p.published).length, [products]);
 
   const filteredProducts = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    return products.filter((p) => {
-      if (filterTab === 'men' && p.category !== 'men') return false;
-      if (filterTab === 'women' && p.category !== 'women') return false;
-      if (filterTab === 'children' && p.category !== 'children') return false;
-      if (filterTab === 'published' && !p.published) return false;
-      if (filterTab === 'drafts' && p.published) return false;
+    const q = searchQuery.toLowerCase().trim();
+    const base = activeTab === 'drafts' ? draftProducts : products;
+    return base.filter((p) => {
+      if (filterDepartment !== 'all' && p.category !== filterDepartment) return false;
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
         p.slug.toLowerCase().includes(q) ||
-        p.collectionTag.toLowerCase().includes(q)
+        (p.brand || '').toLowerCase().includes(q) ||
+        (p.subcategory || '').toLowerCase().includes(q) ||
+        (p.productType || '').toLowerCase().includes(q) ||
+        (p.storeCategory || '').toLowerCase().includes(q)
       );
     });
-  }, [products, filterTab, searchTerm]);
+  }, [products, draftProducts, activeTab, searchQuery, filterDepartment]);
 
-  const handleGoogleLogin = async () => {
-    setAuthError('');
-    setSigningIn(true);
-    try {
-      await signInWithAdminGoogle();
-    } catch (err: any) {
-      const msg = err?.message || 'Sign-in was cancelled or blocked.';
-      setAuthError(
-        msg.includes('unauthorized-domain')
-          ? 'This domain is not yet authorized in Firebase Authentication. Add this domain under Firebase Console -> Authentication -> Settings -> Authorized Domains.'
-          : msg
-      );
-    } finally {
-      setSigningIn(false);
-    }
-  };
-
-  const handleSignOut = async () => {
-    setAuthError('');
-    await signOutAdmin();
-  };
-
-  const openCreateForm = () => {
+  const startNewProduct = () => {
     setForm(createEmptyForm());
     setImageUrlInput('');
-    setFormError('');
-    setMode('editor');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setShowUrlAdder(false);
+    setShowOptionalDetails(false);
+    setBanner(null);
+    setActiveTab('editor');
   };
 
-  const openEditForm = async (product: Product) => {
-    setFormError('');
+  const startEditProduct = async (product: Product) => {
+    setBanner(null);
     setImageUrlInput('');
-    setForm({
-      existingProductId: product.id,
-      existingOwnerUid: product.ownerUid,
-      name: product.name,
-      slug: product.slug,
-      slugManuallyEdited: true,
-      category: product.category,
-      collectionTag: product.collectionTag,
-      description: product.description,
-      fabricNote: product.fabricNote,
-      colorsText: product.colors.join(', '),
-      sizesText: product.sizes.join(', '),
-      currency: product.currency,
-      regularPriceText: String(product.regularPrice),
-      salePriceText:
-        product.salePrice < product.regularPrice ? String(product.salePrice) : '',
-      affiliateUrl: product.affiliateUrl,
-      availability: product.availability,
-      published: product.published,
-      featured: product.featured,
-      newArrival: product.newArrival,
-      seoTitle: product.seoTitle,
-      metaDescription: product.metaDescription,
-      images: product.primaryImage
+    setShowUrlAdder(false);
+
+    let loadedImages: ProductGalleryDraft[] = [];
+    try {
+      const imgs = await fetchProductImages(product.id, true);
+      loadedImages = imgs.map((i) => ({
+        id: i.id,
+        sourceType: i.sourceType,
+        url: i.url,
+        alt: i.alt,
+        isPrimary: i.isPrimary,
+      }));
+    } catch {
+      loadedImages = product.primaryImage
         ? [
             {
               sourceType: product.primaryImage.startsWith('https://') ? 'url' : 'upload',
@@ -250,1258 +293,1566 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               isPrimary: true,
             },
           ]
-        : [],
-    });
-    setMode('editor');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-
-    setLoadingEditorImages(true);
-    try {
-      const gallery = await fetchProductImages(product.id, true);
-      if (gallery.length > 0) {
-        setForm((prev) => ({
-          ...prev,
-          images: gallery.map((img, idx) => ({
-            id: img.id,
-            sourceType: img.sourceType,
-            url: img.url,
-            alt: img.alt,
-            isPrimary: idx === 0 || img.isPrimary,
-          })),
-        }));
-      }
-    } catch {
-      // Keep fallback primary image if subcollection load failed
-    } finally {
-      setLoadingEditorImages(false);
+        : [];
     }
+
+    const hasDiscount = product.regularPrice > product.salePrice;
+
+    setForm({
+      existingProductId: product.id,
+      existingOwnerUid: product.ownerUid,
+      existingCreatedAtMs: product.createdAtMs,
+      name: product.name,
+      slug: product.slug,
+      slugTouched: true,
+      description: product.description,
+      category: product.category,
+      storeCategory: product.storeCategory || 'other',
+      subcategory: product.subcategory || '',
+      productType: product.productType || '',
+      season: product.season || '',
+      brand: product.brand || '',
+      material: product.material || '',
+      featuresInput: (product.features || []).join('\n'),
+      collectionTag: product.collectionTag || '',
+      fabricNote: product.fabricNote || '',
+      colorsInput: product.colors.join(', '),
+      sizesInput: product.sizes.join(', '),
+      currency: product.currency || 'USD',
+      sellingPrice: String(hasDiscount ? product.salePrice : product.regularPrice),
+      originalPrice: hasDiscount ? String(product.regularPrice) : '',
+      priceVerifiedDate: product.priceVerifiedDate || getTodayIso(),
+      affiliateUrl: product.affiliateUrl || '',
+      videoUrl: product.videoUrl || '',
+      availability: product.availability,
+      seoTitle: product.seoTitle || '',
+      metaDescription: product.metaDescription || '',
+      published: product.published,
+      featured: product.featured,
+      newArrival: product.newArrival,
+      galleryImages: ensureSinglePrimary(loadedImages),
+    });
+
+    const hasOptional = Boolean(
+      product.brand ||
+        product.material ||
+        product.season ||
+        product.collectionTag ||
+        product.fabricNote ||
+        product.colors.length ||
+        product.sizes.length ||
+        (product.features && product.features.length) ||
+        product.videoUrl ||
+        product.seoTitle ||
+        product.metaDescription
+    );
+    setShowOptionalDetails(hasOptional);
+    setActiveTab('editor');
   };
 
-  const handleFilesSelected = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    setFormError('');
-    setUploadingImages(true);
-    try {
-      const remainingSlots = Math.max(0, 12 - form.images.length);
-      const selected = Array.from(files).slice(0, remainingSlots);
-      if (selected.length === 0) {
-        setFormError('Maximum 12 images per product reached.');
-        return;
-      }
+  const processUploadedFiles = async (fileList: File[]) => {
+    const validFiles = fileList.filter((f) => f.type.startsWith('image/'));
+    if (validFiles.length === 0) {
+      setBanner({ tone: 'error', text: 'Please select valid image files (JPG, PNG, or WebP).' });
+      return;
+    }
 
-      const compressedDrafts: ProductGalleryDraft[] = [];
-      for (const file of selected) {
-        if (!file.type.startsWith('image/')) continue;
-        const dataUri = await compressImageFileToDataUri(file, {
-          maxDim: 960,
-          maxChars: 360000,
-        });
-        compressedDrafts.push({
+    const remainingSlots = MAX_IMAGES_PER_PRODUCT - form.galleryImages.length;
+    if (remainingSlots <= 0) {
+      setBanner({
+        tone: 'error',
+        text: `Maximum of ${MAX_IMAGES_PER_PRODUCT} images per product reached. Remove an image to add another.`,
+      });
+      return;
+    }
+
+    setUploadingImage(true);
+    setBanner(null);
+
+    try {
+      const added: ProductGalleryDraft[] = [];
+      for (const file of validFiles.slice(0, remainingSlots)) {
+        const dataUri = await compressImageFileToDataUri(file);
+        added.push({
           sourceType: 'upload',
           url: dataUri,
-          alt: form.name ? `${form.name} detail photo` : 'Product fashion photo',
+          alt: form.name.trim() || file.name.replace(/\.[^.]+$/, ''),
           isPrimary: false,
         });
       }
 
-      setForm((prev) => {
-        const merged = [...prev.images, ...compressedDrafts].slice(0, 12);
-        if (merged.length > 0 && !merged.some((i) => i.isPrimary)) {
-          merged[0].isPrimary = true;
-        }
-        return { ...prev, images: merged };
+      setForm((prev) => ({
+        ...prev,
+        galleryImages: ensureSinglePrimary(
+          [...prev.galleryImages, ...added].slice(0, MAX_IMAGES_PER_PRODUCT)
+        ),
+      }));
+    } catch (err) {
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Image upload failed. Please try a smaller image file.',
       });
-    } catch (err: any) {
-      setFormError(err?.message || 'Failed to process one or more selected images.');
     } finally {
-      setUploadingImages(false);
+      setUploadingImage(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
+  const handleUploadFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    await processUploadedFiles(files);
+  };
+
+  const handleDropFiles = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingFiles(false);
+    const files = Array.from(e.dataTransfer.files || []);
+    if (!files.length) return;
+    await processUploadedFiles(files);
+  };
+
   const handleAddImageUrl = () => {
     const trimmed = imageUrlInput.trim();
-    if (!trimmed) return;
     if (!trimmed.startsWith('https://')) {
-      setFormError('External image URLs must start with https://');
+      setBanner({ tone: 'error', text: 'Image URL must start with https://.' });
       return;
     }
-    if (form.images.length >= 12) {
-      setFormError('Maximum 12 images per product reached.');
+    if (form.galleryImages.length >= MAX_IMAGES_PER_PRODUCT) {
+      setBanner({
+        tone: 'error',
+        text: `Maximum of ${MAX_IMAGES_PER_PRODUCT} images per product reached.`,
+      });
       return;
     }
-    setFormError('');
-    setForm((prev) => {
-      const next: ProductGalleryDraft[] = [
-        ...prev.images,
+    setBanner(null);
+    setForm((prev) => ({
+      ...prev,
+      galleryImages: ensureSinglePrimary([
+        ...prev.galleryImages,
         {
           sourceType: 'url',
           url: trimmed,
-          alt: prev.name ? `${prev.name} gallery photo` : 'Product gallery photo',
-          isPrimary: prev.images.length === 0,
+          alt: prev.name.trim() || 'Product image',
+          isPrimary: false,
         },
-      ];
-      return { ...prev, images: next };
-    });
+      ]),
+    }));
     setImageUrlInput('');
   };
 
-  const setPrimaryImageIndex = (index: number) => {
-    setForm((prev) => {
-      const updated = prev.images.map((img, i) => ({
+  const handleSetPrimaryImage = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      galleryImages: prev.galleryImages.map((img, idx) => ({
         ...img,
-        isPrimary: i === index,
-      }));
-      return { ...prev, images: updated };
-    });
+        isPrimary: idx === index,
+      })),
+    }));
   };
 
-  const moveImage = (index: number, delta: -1 | 1) => {
-    const target = index + delta;
-    if (target < 0 || target >= form.images.length) return;
+  const handleMoveImage = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= form.galleryImages.length) return;
     setForm((prev) => {
-      const copy = [...prev.images];
+      const copy = [...prev.galleryImages];
       const [item] = copy.splice(index, 1);
       copy.splice(target, 0, item);
-      return { ...prev, images: copy };
+      return { ...prev, galleryImages: ensureSinglePrimary(copy) };
     });
   };
 
-  const removeImageIndex = (index: number) => {
-    setForm((prev) => {
-      const filtered = prev.images.filter((_, i) => i !== index);
-      if (filtered.length > 0 && !filtered.some((i) => i.isPrimary)) {
-        filtered[0].isPrimary = true;
-      }
-      return { ...prev, images: filtered };
-    });
+  const handleRemoveImage = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      galleryImages: ensureSinglePrimary(prev.galleryImages.filter((_, idx) => idx !== index)),
+    }));
   };
 
-  const appendPresetToken = (field: 'colorsText' | 'sizesText', value: string) => {
-    const current = sanitizeListTags(form[field]);
-    if (current.some((c) => c.toLowerCase() === value.toLowerCase())) return;
-    const next = [...current, value].join(', ');
-    setForm((prev) => ({ ...prev, [field]: next }));
-  };
-
-  const regularNum = Number(form.regularPriceText);
-  const saleNum = form.salePriceText.trim() ? Number(form.salePriceText) : regularNum;
-  const liveDiscount = calculateDiscountPercent(regularNum, saleNum);
-  const saleValidationError = useMemo(() => {
-    if (!form.regularPriceText.trim()) return '';
-    if (!Number.isFinite(regularNum) || regularNum <= 0) return 'Regular price must be greater than zero.';
-    if (form.salePriceText.trim()) {
-      if (!Number.isFinite(saleNum) || saleNum <= 0) return 'Sale price must be greater than zero.';
-      if (saleNum > regularNum) return 'Sale price cannot exceed the regular price.';
-    }
-    return '';
-  }, [form.regularPriceText, form.salePriceText, regularNum, saleNum]);
-
-  const handleSubmitProduct = async (e: React.FormEvent, overridePublish?: boolean) => {
-    e.preventDefault();
-    setFormError('');
+  const handleSaveProduct = async (publishState: boolean) => {
+    setBanner(null);
 
     if (form.name.trim().length < 2) {
-      setFormError('Please enter a product name (minimum 2 characters).');
+      setBanner({ tone: 'error', text: 'Please enter a product title (at least 2 characters).' });
       return;
     }
+
+    if (form.galleryImages.length === 0) {
+      setBanner({ tone: 'error', text: 'Please upload at least one product image.' });
+      return;
+    }
+
     if (form.description.trim().length < 10) {
-      setFormError('Please provide a complete product description (minimum 10 characters).');
-      return;
-    }
-    if (saleValidationError) {
-      setFormError(saleValidationError);
-      return;
-    }
-    if (!Number.isFinite(regularNum) || regularNum <= 0) {
-      setFormError('Regular price is required and must be a positive number.');
-      return;
-    }
-    if (form.affiliateUrl.trim() && !isValidAmazonAffiliateUrl(form.affiliateUrl.trim())) {
-      setFormError('Amazon Affiliate URL must be a valid https:// address.');
-      return;
-    }
-    if (form.images.length === 0) {
-      setFormError('Please upload or add at least one product image (5+ recommended).');
+      setBanner({ tone: 'error', text: 'Please enter a product description (at least 10 characters).' });
       return;
     }
 
-    const finalPublished = overridePublish !== undefined ? overridePublish : form.published;
+    const sellingNum = Number(form.sellingPrice);
+    if (!Number.isFinite(sellingNum) || sellingNum <= 0) {
+      setBanner({ tone: 'error', text: 'Please enter a valid product price greater than zero.' });
+      return;
+    }
 
-    setSavingProduct(true);
+    const rawOrig = form.originalPrice.trim();
+    let regularPrice = sellingNum;
+    let salePrice: number | null = null;
+    if (rawOrig) {
+      const origNum = Number(rawOrig);
+      if (!Number.isFinite(origNum) || origNum <= 0) {
+        setBanner({ tone: 'error', text: 'Original price must be a positive number when entered.' });
+        return;
+      }
+      if (origNum < sellingNum) {
+        setBanner({
+          tone: 'error',
+          text: 'Original price cannot be lower than the current product price.',
+        });
+        return;
+      }
+      regularPrice = origNum;
+      salePrice = sellingNum;
+    }
+
+    const trimmedAffiliate = form.affiliateUrl.trim();
+    if (publishState && !trimmedAffiliate) {
+      setBanner({
+        tone: 'error',
+        text: 'Please paste your Amazon affiliate link before publishing.',
+      });
+      return;
+    }
+    if (trimmedAffiliate && !isValidAmazonAffiliateUrl(trimmedAffiliate)) {
+      setBanner({
+        tone: 'error',
+        text: 'Amazon affiliate link must be a valid https:// URL.',
+      });
+      return;
+    }
+    if (form.videoUrl.trim() && !isValidVideoUrl(form.videoUrl.trim())) {
+      setBanner({
+        tone: 'error',
+        text: 'Product video URL must start with https://.',
+      });
+      return;
+    }
+
+    const featuresList = form.featuresInput
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^[-•*]\s*/, '').trim().slice(0, 160))
+      .filter(Boolean)
+      .slice(0, 12);
+
+    const combinedType = form.productType.trim() || form.subcategory.trim();
+    const combinedSubcategory = form.subcategory.trim() || form.productType.trim();
+
+    setSaving(true);
     try {
       await saveProductWithImages(
         {
           existingProductId: form.existingProductId,
           existingOwnerUid: form.existingOwnerUid,
+          existingCreatedAtMs: form.existingCreatedAtMs,
           name: form.name,
-          slug: form.slug || slugifyProductName(form.name),
+          slug: form.slug || form.name,
           category: form.category,
+          storeCategory: form.storeCategory || (form.category === 'fabrics' ? 'fabrics' : 'other'),
+          subcategory: combinedSubcategory,
+          productType: combinedType,
+          season: form.season,
+          brand: form.brand.trim(),
+          material: form.material.trim(),
+          features: featuresList,
           collectionTag: form.collectionTag,
           description: form.description,
           fabricNote: form.fabricNote,
-          colors: sanitizeListTags(form.colorsText, 20, 60),
-          sizes: sanitizeListTags(form.sizesText, 20, 40),
+          colors: sanitizeListTags(form.colorsInput, 20, 60),
+          sizes: sanitizeListTags(form.sizesInput, 20, 40),
           currency: form.currency,
-          regularPrice: regularNum,
-          salePrice: form.salePriceText.trim() ? Number(form.salePriceText) : null,
-          affiliateUrl: form.affiliateUrl.trim(),
+          regularPrice,
+          salePrice,
+          amazonProductUrl: '',
+          affiliateUrl: trimmedAffiliate,
+          videoUrl: form.videoUrl.trim(),
+          priceVerifiedDate: form.priceVerifiedDate.trim(),
           availability: form.availability,
-          published: finalPublished,
+          published: publishState,
           featured: form.featured,
           newArrival: form.newArrival,
           seoTitle: form.seoTitle,
           metaDescription: form.metaDescription,
-          images: form.images,
+          images: ensureSinglePrimary(form.galleryImages),
         },
         products
       );
 
-      setStatusNotice({
-        type: 'success',
-        message: form.existingProductId
-          ? `Updated "${form.name.trim()}" cleanly.`
-          : finalPublished
-            ? `Published "${form.name.trim()}" to the storefront.`
-            : `Saved "${form.name.trim()}" as a draft.`,
+      setBanner({
+        tone: 'success',
+        text: publishState
+          ? 'Product saved and published live to the store.'
+          : 'Product saved as a private draft.',
       });
-      setMode('list');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (err: any) {
-      setFormError(err?.message || 'Unable to save product. Check required fields and connection.');
+      setForm(createEmptyForm());
+      setImageUrlInput('');
+      setShowUrlAdder(false);
+      setShowOptionalDetails(false);
+      setActiveTab(publishState ? 'products' : 'drafts');
+    } catch (err) {
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Failed to save product.',
+      });
     } finally {
-      setSavingProduct(false);
+      setSaving(false);
     }
   };
 
   const handleTogglePublish = async (product: Product) => {
-    setBusyProductId(product.id);
-    setStatusNotice(null);
+    setBanner(null);
     try {
       await toggleProductPublish(product, !product.published);
-      setStatusNotice({
-        type: 'success',
-        message: !product.published
-          ? `"${product.name}" is now live on the storefront.`
-          : `"${product.name}" has been moved back to drafts.`,
+      setBanner({
+        tone: 'success',
+        text: !product.published
+          ? `Published "${product.name}" to the store.`
+          : `Unpublished "${product.name}" to drafts.`,
       });
-    } catch (err: any) {
-      setStatusNotice({
-        type: 'error',
-        message: err?.message || 'Could not update publish status.',
+    } catch (err) {
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not update product status.',
       });
-    } finally {
-      setBusyProductId(null);
     }
   };
 
-  const handleDeleteProduct = async (product: Product) => {
-    setBusyProductId(product.id);
-    setStatusNotice(null);
+  const handleConfirmDeleteProduct = async (productId: string) => {
+    setBanner(null);
     try {
-      await deleteProductWithImages(product.id);
-      setPendingDeleteId(null);
-      setStatusNotice({
-        type: 'success',
-        message: `Deleted "${product.name}" permanently.`,
+      await deleteProductWithImages(productId);
+      setConfirmDeleteId(null);
+      setBanner({ tone: 'success', text: 'Product deleted permanently.' });
+    } catch (err) {
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not delete product.',
       });
-    } catch (err: any) {
-      setStatusNotice({
-        type: 'error',
-        message: err?.message || 'Failed to delete product.',
-      });
-    } finally {
-      setBusyProductId(null);
     }
   };
 
-  if (!authReady) {
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBanner(null);
+    setSavingCat(true);
+    try {
+      const targetSlug = editingCatSlug || catSlug || catName;
+      await saveStoreCategory({
+        name: catName,
+        slug: targetSlug,
+        description: catDescription,
+        isUpdate: Boolean(editingCatSlug && customCategories.some((c) => c.slug === editingCatSlug)),
+      });
+      setBanner({
+        tone: 'success',
+        text: editingCatSlug ? 'Category updated.' : 'Category added.',
+      });
+      setCatName('');
+      setCatSlug('');
+      setCatDescription('');
+      setEditingCatSlug(null);
+    } catch (err) {
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not save category.',
+      });
+    } finally {
+      setSavingCat(false);
+    }
+  };
+
+  const handleDeleteCategory = async (categoryId: string) => {
+    setBanner(null);
+    try {
+      await deleteStoreCategory(categoryId);
+      setConfirmDeleteCatId(null);
+      setBanner({ tone: 'success', text: 'Custom category removed.' });
+    } catch (err) {
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not delete category.',
+      });
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOutAdmin();
+    onNavigate('home');
+  };
+
+  if (!authReady || !isVerifiedAdminUser(user)) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-24 text-center space-y-3">
-        <Loader2 className="w-7 h-7 animate-spin text-[#9E472A] mx-auto" />
-        <p className="text-sm text-[#5C554B]">Verifying administrator session...</p>
-      </div>
-    );
-  }
-
-  // Strictly Restricted Auth Gate
-  if (!isAuthorized) {
-    return (
-      <div className="max-w-lg mx-auto px-4 py-16 sm:py-24">
-        <div className="bg-white border border-[#E6E0D7] rounded-2xl p-8 space-y-6 text-center shadow-xs">
-          <div className="w-12 h-12 rounded-full bg-[#F4EFEA] border border-[#E2DBD0] flex items-center justify-center mx-auto text-[#1C1C1C]">
-            <Lock className="w-5 h-5" />
-          </div>
-
-          <div className="space-y-2">
-            <h1 className="text-2xl font-serif-heading font-bold text-[#1C1C1C]">
-              Store Catalog Admin
-            </h1>
-            <p className="text-sm text-[#5C554B] leading-relaxed">
-              This private dashboard manages live products, multi-image galleries, pricing, and Amazon affiliate links for Elite Fabrics. Sign in with the authorized store owner Google account to continue.
-            </p>
-          </div>
-
-          {user && !isAuthorized && (
-            <div className="p-4 bg-[#FAF4EB] border border-[#EADBCA] rounded-lg text-xs text-[#7D3620] space-y-2 text-left">
-              <p className="font-semibold">
-                Signed in as {user.email || 'unknown account'}
-              </p>
-              <p>
-                Access is restricted to verified store administrator <strong>{ADMIN_EMAIL}</strong>.
-              </p>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C1C1C] underline cursor-pointer pt-1"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Sign out and choose another Google account</span>
-              </button>
-            </div>
-          )}
-
-          {authError && (
-            <div className="p-3.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 text-left">
-              {authError}
-            </div>
-          )}
-
-          <div className="pt-2 flex flex-col items-center gap-4">
-            <button
-              type="button"
-              onClick={handleGoogleLogin}
-              disabled={signingIn}
-              className="gsi-material-button w-full max-w-[280px]"
-            >
-              <div className="gsi-material-button-content-wrapper">
-                <div className="gsi-material-button-icon">
-                  <svg viewBox="0 0 48 48" className="w-full h-full">
-                    <path
-                      fill="#EA4335"
-                      d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-                    />
-                    <path
-                      fill="#4285F4"
-                      d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-                    />
-                  </svg>
-                </div>
-                <span className="gsi-material-button-contents">
-                  {signingIn ? 'Signing in...' : 'Sign in with Google'}
-                </span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('home')}
-              className="text-xs text-[#6B655C] hover:text-[#1C1C1C] underline cursor-pointer"
-            >
-              Return to Public Storefront
-            </button>
-          </div>
-        </div>
+      <div className="min-h-screen bg-[#0F1115] text-white flex items-center justify-center p-6 text-sm">
+        Verifying admin access...
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      {/* Admin Top Header */}
-      <div className="bg-white border border-[#E6E0D7] rounded-xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#9E472A]">
-            Owner Portal · {user?.email}
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-serif-heading font-bold text-[#1C1C1C]">
-            Catalog &amp; Affiliate Product Manager
-          </h1>
-        </div>
+    <div className="min-h-screen bg-[#F8F9FB] text-[#0F1115] flex flex-col">
+      {/* Admin Header */}
+      <header className="sticky top-0 z-30 bg-[#0F1115] text-white border-b border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="text-lg sm:text-xl font-sans-display font-bold tracking-[0.04em] whitespace-nowrap">
+              ELITE <span className="text-[#E0313F]">FABRICS</span>
+            </span>
+            <span className="hidden sm:inline text-xs text-slate-400 border-l border-slate-700 pl-3 font-medium">
+              Admin Dashboard
+            </span>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {mode === 'list' ? (
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
-              onClick={openCreateForm}
-              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] bg-[#1C1C1C] hover:bg-[#9E472A] text-white text-xs font-semibold rounded-md transition-colors cursor-pointer"
+              onClick={() => onNavigate('home')}
+              className="px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white border border-slate-700 hover:border-slate-500 rounded-md inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">View Store</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="px-3 py-2 text-xs font-semibold bg-[#C81E2B] hover:bg-[#A61722] text-white rounded-md inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Logout</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        {/* Dashboard Navigation */}
+        <div className="bg-white border border-slate-200 rounded-xl p-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={startNewProduct}
+              className={`px-4 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                activeTab === 'editor'
+                  ? 'bg-[#C81E2B] text-white'
+                  : 'text-slate-700 hover:bg-slate-100'
+              }`}
             >
               <Plus className="w-4 h-4" />
-              <span>Add New Product</span>
+              <span>{form.existingProductId && activeTab === 'editor' ? 'Edit Product' : 'Add New Product'}</span>
             </button>
-          ) : (
             <button
               type="button"
-              onClick={() => setMode('list')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] bg-[#FAF8F5] hover:bg-[#EFE9DF] text-[#1C1C1C] border border-[#D4CCC0] text-xs font-semibold rounded-md transition-colors cursor-pointer"
+              onClick={() => setActiveTab('products')}
+              className={`px-4 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                activeTab === 'products'
+                  ? 'bg-[#0F1115] text-white'
+                  : 'text-slate-700 hover:bg-slate-100'
+              }`}
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back to Products</span>
+              <Package className="w-4 h-4" />
+              <span>View All Products ({products.length})</span>
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
-            className="px-4 py-2.5 min-h-[42px] bg-white hover:bg-[#FAF8F5] text-[#1C1C1C] border border-[#D4CCC0] text-xs font-semibold rounded-md transition-colors cursor-pointer"
-          >
-            View Storefront
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] text-xs font-semibold text-[#5C554B] hover:text-[#1C1C1C] border border-transparent hover:border-[#D4CCC0] rounded-md transition-colors cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Feedback Banner */}
-      {statusNotice && (
-        <div
-          className={`p-4 rounded-xl border text-sm flex items-center justify-between gap-4 ${
-            statusNotice.type === 'success'
-              ? 'bg-[#F1F7F3] border-[#B7D7C2] text-[#225438]'
-              : 'bg-red-50 border-red-200 text-red-800'
-          }`}
-        >
-          <span>{statusNotice.message}</span>
-          <button
-            type="button"
-            onClick={() => setStatusNotice(null)}
-            className="text-xs font-semibold underline shrink-0 cursor-pointer"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {mode === 'list' ? (
-        <div className="space-y-6">
-          {/* KPI Summary Row */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 font-tabular">
-            <div className="bg-white border border-[#E6E0D7] rounded-xl p-4">
-              <p className="text-xs text-[#6B655C]">Total Products</p>
-              <p className="text-2xl font-bold text-[#1C1C1C] mt-1">{stats.total}</p>
-            </div>
-            <div className="bg-white border border-[#E6E0D7] rounded-xl p-4">
-              <p className="text-xs text-[#6B655C]">Published Live</p>
-              <p className="text-2xl font-bold text-[#225438] mt-1">{stats.publishedCount}</p>
-            </div>
-            <div className="bg-white border border-[#E6E0D7] rounded-xl p-4">
-              <p className="text-xs text-[#6B655C]">Saved Drafts</p>
-              <p className="text-2xl font-bold text-[#7A7266] mt-1">{stats.draftCount}</p>
-            </div>
-            <div className="bg-white border border-[#E6E0D7] rounded-xl p-4">
-              <p className="text-xs text-[#6B655C]">Discounted Deals</p>
-              <p className="text-2xl font-bold text-[#9E472A] mt-1">{stats.discountedCount}</p>
-            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('drafts')}
+              className={`px-4 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                activeTab === 'drafts'
+                  ? 'bg-[#1E3A5F] text-white'
+                  : 'text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <FileText className="w-4 h-4" />
+              <span>Drafts ({draftProducts.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('categories')}
+              className={`px-4 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                activeTab === 'categories'
+                  ? 'bg-[#0F1115] text-white'
+                  : 'text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <Layers className="w-4 h-4" />
+              <span>Categories</span>
+            </button>
           </div>
+          <span className="hidden md:inline text-xs text-slate-500 px-2 font-tabular">
+            {publishedCount} published · {draftProducts.length} drafts
+          </span>
+        </div>
 
-          {/* Search & Filter Strip */}
-          <div className="bg-white border border-[#E6E0D7] rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'men', label: 'Men' },
-                  { id: 'women', label: 'Women' },
-                  { id: 'children', label: 'Children' },
-                  { id: 'published', label: 'Published' },
-                  { id: 'drafts', label: 'Drafts' },
-                ] as { id: AdminFilter; label: string }[]
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFilterTab(tab.id)}
-                  className={`px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                    filterTab === tab.id
-                      ? 'bg-[#1C1C1C] text-white'
-                      : 'bg-[#FAF8F5] text-[#4A453E] hover:bg-[#EFE9DF]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="relative w-full md:w-72">
-              <Search className="w-4 h-4 text-[#7A7266] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search by product name or slug..."
-                className="w-full pl-9 pr-3 py-2 min-h-[40px] bg-[#FAF8F5] border border-[#D9D1C5] rounded-md text-xs text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-              />
-            </div>
-          </div>
-
-          {/* Product Inventory List */}
-          {loadingCatalog ? (
-            <div className="bg-white border border-[#E6E0D7] rounded-xl p-12 text-center">
-              <Loader2 className="w-6 h-6 animate-spin text-[#9E472A] mx-auto" />
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <div className="bg-white border border-[#E6E0D7] rounded-xl p-12 text-center space-y-4">
-              <h2 className="text-xl font-serif-heading font-bold text-[#1C1C1C]">
-                {products.length === 0 ? 'Your Catalog Is Empty' : 'No Products Match This Filter'}
-              </h2>
-              <p className="text-sm text-[#5C554B] max-w-md mx-auto">
-                {products.length === 0
-                  ? 'Add your first curated fashion item with 5+ photos, pricing, currency, and Amazon affiliate link.'
-                  : 'Clear filters or search text to view all items.'}
-              </p>
-              {products.length === 0 && (
-                <button
-                  type="button"
-                  onClick={openCreateForm}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] bg-[#1C1C1C] hover:bg-[#9E472A] text-white text-xs font-semibold rounded-md cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Add First Product</span>
-                </button>
+        {/* Status Banner */}
+        {banner && (
+          <div
+            className={`p-3.5 rounded-lg border text-xs sm:text-sm flex items-start justify-between gap-3 ${
+              banner.tone === 'success'
+                ? 'bg-slate-50 border-[#1E3A5F]/40 text-[#1E3A5F]'
+                : 'bg-red-50 border-red-200 text-red-800'
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              {banner.tone === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C81E2B]" />
               )}
+              <span>{banner.text}</span>
             </div>
-          ) : (
-            <div className="space-y-3">
-              {filteredProducts.map((p) => {
-                const isBusy = busyProductId === p.id;
-                const hasSale = p.discountPercent > 0 && p.salePrice < p.regularPrice;
-
-                return (
-                  <div
-                    key={p.id}
-                    className="bg-white border border-[#E6E0D7] rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-                  >
-                    <div className="flex items-start gap-4 min-w-0">
-                      <div className="w-20 h-20 rounded-lg overflow-hidden bg-[#F5F1EA] border border-[#E6E0D7] shrink-0">
-                        {p.primaryImage ? (
-                          <img
-                            src={p.primaryImage}
-                            alt={p.name}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : null}
-                      </div>
-
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-semibold text-[#9E472A]">
-                            {CATEGORY_LABELS[p.category]}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span
-                            className={`font-semibold ${
-                              p.published ? 'text-[#225438]' : 'text-[#7A7266]'
-                            }`}
-                          >
-                            {p.published ? 'Published' : 'Draft'}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-[#6B655C] font-tabular">
-                            {p.imageCount} {p.imageCount === 1 ? 'photo' : 'photos'}
-                          </span>
-                        </div>
-
-                        <h3 className="text-base font-serif-heading font-bold text-[#1C1C1C] truncate">
-                          {p.name}
-                        </h3>
-
-                        <div className="flex flex-wrap items-baseline gap-2.5 text-xs font-tabular">
-                          <span className="font-bold text-[#1C1C1C]">
-                            {formatCurrencyPrice(hasSale ? p.salePrice : p.regularPrice, p.currency)}
-                          </span>
-                          {hasSale && (
-                            <>
-                              <span className="text-[#7A7266] line-through">
-                                {formatCurrencyPrice(p.regularPrice, p.currency)}
-                              </span>
-                              <span className="font-semibold text-[#9E472A]">
-                                {p.discountPercent}% OFF
-                              </span>
-                            </>
-                          )}
-                          <span aria-hidden="true" className="text-[#C7BFAE]">·</span>
-                          <span className="text-[#6B655C]">
-                            {AVAILABILITY_LABELS[p.availability]}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleTogglePublish(p)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] bg-[#FAF8F5] hover:bg-[#EFE9DF] border border-[#D4CCC0] rounded-md text-xs font-semibold text-[#1C1C1C] cursor-pointer disabled:opacity-50"
-                      >
-                        {p.published ? (
-                          <>
-                            <EyeOff className="w-3.5 h-3.5" />
-                            <span>Unpublish</span>
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="w-3.5 h-3.5 text-[#225438]" />
-                            <span>Publish</span>
-                          </>
-                        )}
-                      </button>
-
-                      {p.published && (
-                        <a
-                          href={`/product/${p.slug}`}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onNavigate('product', p.slug);
-                          }}
-                          className="inline-flex items-center gap-1 px-3 py-2 min-h-[38px] bg-white hover:bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-xs font-semibold text-[#1C1C1C]"
-                        >
-                          <span>View</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      )}
-
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => openEditForm(p)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] bg-[#1C1C1C] hover:bg-[#333333] text-white rounded-md text-xs font-semibold cursor-pointer disabled:opacity-50"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Edit</span>
-                      </button>
-
-                      {pendingDeleteId === p.id ? (
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleDeleteProduct(p)}
-                            className="px-3 py-2 min-h-[38px] bg-red-700 hover:bg-red-800 text-white rounded-md text-xs font-semibold cursor-pointer"
-                          >
-                            Confirm Delete
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPendingDeleteId(null)}
-                            className="px-2.5 py-2 min-h-[38px] bg-[#FAF8F5] border border-[#D4CCC0] text-[#4A453E] rounded-md text-xs font-semibold cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setPendingDeleteId(p.id)}
-                          aria-label={`Delete ${p.name}`}
-                          className="p-2 min-h-[38px] min-w-[38px] flex items-center justify-center text-[#7A7266] hover:text-red-700 border border-[#E6E0D7] hover:border-red-300 rounded-md transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      ) : (
-        /* Create / Edit Product Form */
-        <form onSubmit={(e) => handleSubmitProduct(e)} className="space-y-8">
-          {formError && (
-            <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800">
-              {formError}
-            </div>
-          )}
-
-          {/* Section 1: Core Product Identity */}
-          <div className="bg-white border border-[#E6E0D7] rounded-xl p-6 sm:p-8 space-y-6">
-            <h2 className="text-xl font-serif-heading font-bold text-[#1C1C1C] border-b border-[#F0EAE0] pb-3">
-              1. Product Identity &amp; Department
-            </h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#1C1C1C]">
-                  Product Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.name}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setForm((prev) => ({
-                      ...prev,
-                      name: val,
-                      slug: prev.slugManuallyEdited ? prev.slug : slugifyProductName(val),
-                    }));
-                  }}
-                  placeholder="e.g. Tailored Belgian Linen Shirt"
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#1C1C1C]">
-                  SEO URL Slug * (/product/{form.slug || 'product-slug'})
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.slug}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      slug: slugifyProductName(e.target.value),
-                      slugManuallyEdited: true,
-                    }))
-                  }
-                  placeholder="tailored-belgian-linen-shirt"
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm font-mono text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#1C1C1C]">
-                  Category *
-                </label>
-                <select
-                  value={form.category}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, category: e.target.value as ProductCategory }))
-                  }
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                >
-                  <option value="men">Men (/men)</option>
-                  <option value="women">Women (/women)</option>
-                  <option value="children">Children (/children)</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#1C1C1C]">
-                  Collection / Style Label (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={form.collectionTag}
-                  onChange={(e) => setForm((prev) => ({ ...prev, collectionTag: e.target.value }))}
-                  placeholder="e.g. Summer Linen, Tailored Coats, Everyday Cotton"
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#1C1C1C]">
-                Full Product Description *
-              </label>
-              <textarea
-                rows={5}
-                required
-                value={form.description}
-                onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
-                placeholder="Describe cut, silhouette, fabric composition, weave feel, seasonal wearability, and styling details..."
-                className="w-full px-3.5 py-2.5 bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#1C1C1C]">
-                Textile &amp; Material Note (Optional — shown on PDP)
-              </label>
-              <input
-                type="text"
-                value={form.fabricNote}
-                onChange={(e) => setForm((prev) => ({ ...prev, fabricNote: e.target.value }))}
-                placeholder="e.g. 100% Organic Cotton Poplin · 140 GSM breathable plain weave"
-                className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() => setBanner(null)}
+              className="text-xs font-bold opacity-70 hover:opacity-100 cursor-pointer"
+            >
+              Dismiss
+            </button>
           </div>
+        )}
 
-          {/* Section 2: Pricing, Currency & Amazon Affiliate Link */}
-          <div className="bg-white border border-[#E6E0D7] rounded-xl p-6 sm:p-8 space-y-6">
-            <h2 className="text-xl font-serif-heading font-bold text-[#1C1C1C] border-b border-[#F0EAE0] pb-3">
-              2. Pricing, Currency &amp; Amazon Affiliate Link
-            </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#1C1C1C]">
-                  Currency *
-                </label>
-                <select
-                  value={form.currency}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, currency: e.target.value as ProductCurrency }))
-                  }
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                >
-                  {CURRENCY_OPTIONS.map((opt) => (
-                    <option key={opt.code} value={opt.code}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#1C1C1C]">
-                  Regular Price *
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={form.regularPriceText}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, regularPriceText: e.target.value }))
-                  }
-                  placeholder="89.99"
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm font-tabular text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#1C1C1C]">
-                  Sale Price (Leave blank if none)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={form.salePriceText}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, salePriceText: e.target.value }))
-                  }
-                  placeholder="64.99"
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm font-tabular text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                />
-              </div>
-            </div>
-
-            {/* Live Pricing Calculation Readout */}
-            {regularNum > 0 && (
-              <div className="p-3.5 bg-[#FAF8F5] border border-[#E6E0D7] rounded-lg flex flex-wrap items-center gap-3 text-xs font-tabular">
-                <span className="font-semibold text-[#6B655C]">Live Display Preview:</span>
-                {saleValidationError ? (
-                  <span className="text-red-700 font-semibold">{saleValidationError}</span>
-                ) : liveDiscount > 0 ? (
-                  <>
-                    <span className="text-base font-bold text-[#1C1C1C]">
-                      {formatCurrencyPrice(saleNum, form.currency)}
-                    </span>
-                    <span className="line-through text-[#7A7266]">
-                      {formatCurrencyPrice(regularNum, form.currency)}
-                    </span>
-                    <span className="font-semibold text-[#9E472A]">
-                      Automatic Discount: {liveDiscount}% OFF
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-base font-bold text-[#1C1C1C]">
-                    {formatCurrencyPrice(regularNum, form.currency)} (Standard Price — no discount badge)
-                  </span>
-                )}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="md:col-span-2 space-y-1.5">
-                <label className="block text-xs font-semibold text-[#1C1C1C]">
-                  Exact Amazon Affiliate Product URL (https://...)
-                </label>
-                <input
-                  type="url"
-                  value={form.affiliateUrl}
-                  onChange={(e) => setForm((prev) => ({ ...prev, affiliateUrl: e.target.value }))}
-                  placeholder="https://www.amazon.com/dp/..."
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#1C1C1C]">
-                  Availability Status
-                </label>
-                <select
-                  value={form.availability}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      availability: e.target.value as ProductAvailability,
-                    }))
-                  }
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                >
-                  <option value="in_stock">In Stock</option>
-                  <option value="check_amazon">Check Availability on Amazon</option>
-                  <option value="out_of_stock">Out of Stock</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 3: Variants (Colours & Sizes) */}
-          <div className="bg-white border border-[#E6E0D7] rounded-xl p-6 sm:p-8 space-y-6">
-            <h2 className="text-xl font-serif-heading font-bold text-[#1C1C1C] border-b border-[#F0EAE0] pb-3">
-              3. Colours &amp; Sizes
-            </h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2.5">
-                <label className="block text-xs font-semibold text-[#1C1C1C]">
-                  Available Colours (comma separated)
-                </label>
+        {/* TABS: VIEW ALL PRODUCTS & DRAFTS */}
+        {(activeTab === 'products' || activeTab === 'drafts') && (
+          <div className="space-y-4">
+            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  value={form.colorsText}
-                  onChange={(e) => setForm((prev) => ({ ...prev, colorsText: e.target.value }))}
-                  placeholder="Ivory, Navy, Olive"
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search products by title, type, brand, or URL slug..."
+                  className="w-full min-h-[40px] pl-9 pr-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md focus:outline-hidden focus:border-[#1E3A5F]"
                 />
-                <div className="flex flex-wrap gap-1.5">
-                  {PRESET_COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => appendPresetToken('colorsText', c)}
-                      className="px-2.5 py-1 text-xs bg-[#FAF8F5] hover:bg-[#EFE9DF] border border-[#D9D1C5] rounded text-[#4A453E] cursor-pointer"
-                    >
-                      + {c}
-                    </button>
-                  ))}
-                </div>
               </div>
-
-              <div className="space-y-2.5">
-                <label className="block text-xs font-semibold text-[#1C1C1C]">
-                  Available Sizes (comma separated)
-                </label>
-                <input
-                  type="text"
-                  value={form.sizesText}
-                  onChange={(e) => setForm((prev) => ({ ...prev, sizesText: e.target.value }))}
-                  placeholder="S, M, L, XL"
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  {(form.category === 'children' ? PRESET_KIDS_SIZES : PRESET_ADULT_SIZES).map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => appendPresetToken('sizesText', s)}
-                      className="px-2.5 py-1 text-xs bg-[#FAF8F5] hover:bg-[#EFE9DF] border border-[#D9D1C5] rounded text-[#4A453E] cursor-pointer"
-                    >
-                      + {s}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 4: Multi-Image Gallery Manager (Supports 5+ Images cleanly) */}
-          <div className="bg-white border border-[#E6E0D7] rounded-xl p-6 sm:p-8 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#F0EAE0] pb-3">
-              <div>
-                <h2 className="text-xl font-serif-heading font-bold text-[#1C1C1C]">
-                  4. Product Photo Gallery
-                </h2>
-                <p className="text-xs text-[#6B655C] mt-0.5">
-                  Upload multiple product photos (5+ recommended for PDP gallery; compressed automatically) or paste HTTPS image URLs.
-                </p>
-              </div>
-              <span className="text-xs font-semibold font-tabular text-[#9E472A]">
-                {form.images.length} / 12 images added
-              </span>
-            </div>
-
-            {loadingEditorImages ? (
-              <div className="py-8 text-center text-xs text-[#6B655C] flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin text-[#9E472A]" />
-                <span>Loading existing product gallery images...</span>
-              </div>
-            ) : null}
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {/* Upload Files */}
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  handleFilesSelected(e.dataTransfer.files);
-                }}
-                className="border-2 border-dashed border-[#D0C7B8] hover:border-[#9E472A] bg-[#FAF8F5] rounded-xl p-6 text-center cursor-pointer transition-colors space-y-2"
+              <select
+                value={filterDepartment}
+                onChange={(e) => setFilterDepartment(e.target.value as 'all' | ProductCategory)}
+                className="min-h-[40px] px-3 text-xs font-semibold bg-[#F8F9FB] border border-slate-300 rounded-md"
               >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => handleFilesSelected(e.target.files)}
-                />
-                {uploadingImages ? (
-                  <Loader2 className="w-6 h-6 animate-spin text-[#9E472A] mx-auto" />
-                ) : (
-                  <Upload className="w-6 h-6 text-[#9E472A] mx-auto" />
-                )}
-                <p className="text-sm font-semibold text-[#1C1C1C]">
-                  {uploadingImages ? 'Optimizing images...' : 'Click or drop multiple product images'}
-                </p>
-                <p className="text-xs text-[#6B655C]">
-                  Select 5+ photos at once (JPG, PNG, WebP)
-                </p>
-              </div>
+                <option value="all">All Categories</option>
+                <option value="women">Women</option>
+                <option value="men">Men</option>
+                <option value="children">Children</option>
+                <option value="fabrics">Fabrics</option>
+              </select>
+            </div>
 
-              {/* External HTTPS Image URL Input */}
-              <div className="bg-[#FAF8F5] border border-[#E6E0D7] rounded-xl p-6 flex flex-col justify-center space-y-3">
-                <label className="text-xs font-semibold text-[#1C1C1C] flex items-center gap-1.5">
-                  <ImagePlus className="w-4 h-4 text-[#9E472A]" />
-                  <span>Or Add Direct Image URL (HTTPS)</span>
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    value={imageUrlInput}
-                    onChange={(e) => setImageUrlInput(e.target.value)}
-                    placeholder="https://m.media-amazon.com/images/..."
-                    className="flex-1 px-3 py-2 min-h-[42px] bg-white border border-[#D4CCC0] rounded-md text-xs text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                  />
+            {loadingProducts ? (
+              <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-sm text-slate-500">
+                Loading products...
+              </div>
+            ) : filteredProducts.length === 0 ? (
+              <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-4">
+                <Package className="w-8 h-8 text-slate-400 mx-auto" />
+                <h2 className="text-lg font-serif-heading font-bold text-[#0F1115]">
+                  {activeTab === 'drafts'
+                    ? 'No draft products'
+                    : products.length === 0
+                      ? 'No products added yet'
+                      : 'No matching products'}
+                </h2>
+                <p className="text-sm text-slate-600 max-w-md mx-auto">
+                  {activeTab === 'drafts'
+                    ? 'Products saved as Draft remain hidden from visitors until you publish them.'
+                    : products.length === 0
+                      ? 'Click Add New Product to manually upload images, enter details, and publish your first affiliate listing.'
+                      : 'Try clearing your search or category filter.'}
+                </p>
+                {products.length === 0 && (
                   <button
                     type="button"
-                    onClick={handleAddImageUrl}
-                    className="px-4 py-2 min-h-[42px] bg-[#1C1C1C] hover:bg-[#9E472A] text-white text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer"
+                    onClick={startNewProduct}
+                    className="px-5 py-2.5 bg-[#C81E2B] hover:bg-[#A61722] text-white text-xs font-bold uppercase tracking-wider rounded-md inline-flex items-center gap-2 cursor-pointer"
                   >
-                    Add Photo
+                    <Plus className="w-4 h-4" />
+                    <span>Add New Product</span>
                   </button>
-                </div>
+                )}
               </div>
-            </div>
+            ) : (
+              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+                <table className="w-full text-left text-sm min-w-[780px]">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="px-4 py-3">Product</th>
+                      <th className="px-4 py-3">Category / Type</th>
+                      <th className="px-4 py-3">Price</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredProducts.map((p) => {
+                      const discount = calculateDiscountPercent(p.regularPrice, p.salePrice);
+                      const activePrice = discount > 0 ? p.salePrice : p.regularPrice;
+                      return (
+                        <tr key={p.id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              {p.primaryImage ? (
+                                <img
+                                  src={p.primaryImage}
+                                  alt={p.name}
+                                  referrerPolicy="no-referrer"
+                                  className="w-12 h-14 rounded object-cover border border-slate-200 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-12 h-14 rounded bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                                  <ImageIcon className="w-4 h-4 text-slate-400" />
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="font-semibold text-[#0F1115] truncate max-w-[260px]">
+                                  {p.name}
+                                </div>
+                                <div className="text-xs text-slate-500 truncate max-w-[260px]">
+                                  {p.imageCount} {p.imageCount === 1 ? 'image' : 'images'} · /product/{p.slug}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-slate-600">
+                            <div className="font-semibold text-[#0F1115]">
+                              {CATEGORY_LABELS[p.category]}
+                            </div>
+                            <div>
+                              {p.subcategory || p.productType || getStoreCategoryLabel(p.storeCategory, allCategories)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 font-tabular text-xs">
+                            <div className="font-bold text-[#0F1115]">
+                              {formatCurrencyPrice(activePrice, p.currency)}
+                            </div>
+                            {discount > 0 && (
+                              <div className="text-slate-400">
+                                <span className="line-through mr-1">
+                                  {formatCurrencyPrice(p.regularPrice, p.currency)}
+                                </span>
+                                <span className="text-[#C81E2B] font-semibold">-{discount}%</span>
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`text-xs font-semibold ${
+                                p.published ? 'text-[#1E3A5F]' : 'text-slate-500'
+                              }`}
+                            >
+                              {p.published ? 'Published' : 'Draft'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {p.published && (
+                                <a
+                                  href={`/product/${p.slug}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="View live product page"
+                                  className="p-2 text-slate-500 hover:text-[#1E3A5F] border border-slate-200 rounded-md"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => startEditProduct(p)}
+                                title="Edit product"
+                                className="p-2 text-slate-700 hover:text-[#0F1115] border border-slate-200 rounded-md cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePublish(p)}
+                                title={p.published ? 'Unpublish (move to Draft)' : 'Publish live'}
+                                className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:text-[#1E3A5F] border border-slate-200 rounded-md inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                {p.published ? (
+                                  <>
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                    <span className="hidden xl:inline">Unpublish</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Eye className="w-3.5 h-3.5" />
+                                    <span className="hidden xl:inline">Publish</span>
+                                  </>
+                                )}
+                              </button>
+                              {confirmDeleteId === p.id ? (
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleConfirmDeleteProduct(p.id)}
+                                    className="px-2.5 py-1.5 bg-[#C81E2B] text-white text-[11px] font-bold rounded cursor-pointer"
+                                  >
+                                    Confirm
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="px-2 py-1.5 bg-slate-100 text-slate-700 text-[11px] font-semibold rounded cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(p.id)}
+                                  title="Delete product"
+                                  className="p-2 text-red-600 hover:bg-red-50 border border-red-200 rounded-md cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
 
-            {/* Gallery Previews Grid */}
-            {form.images.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
-                {form.images.map((img, idx) => (
+        {/* TAB: MANUAL ADD / EDIT PRODUCT */}
+        {activeTab === 'editor' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-8 space-y-6">
+              {/* Core Manual Product Form */}
+              <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
+                <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h1 className="text-xl font-serif-heading font-bold text-[#0F1115]">
+                      {form.existingProductId ? 'Edit Product' : 'Add New Product'}
+                    </h1>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Manually enter your product details, upload multiple images, and save directly to the database.
+                    </p>
+                  </div>
+                  {form.existingProductId && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('products')}
+                      className="text-xs font-semibold text-[#1E3A5F] hover:text-[#C81E2B] cursor-pointer self-start sm:self-auto"
+                    >
+                      Cancel Edit
+                    </button>
+                  )}
+                </div>
+
+                {/* Product Title */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#0F1115]" htmlFor="prod-title">
+                    Product Title <span className="text-[#C81E2B]">*</span>
+                  </label>
+                  <input
+                    id="prod-title"
+                    type="text"
+                    value={form.name}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm((prev) => ({
+                        ...prev,
+                        name: val,
+                        slug: prev.slugTouched ? prev.slug : slugifyProductName(val),
+                      }));
+                    }}
+                    placeholder="e.g., Women's Relaxed Fit Linen Midi Dress"
+                    className="w-full min-h-[42px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md focus:outline-hidden focus:border-[#1E3A5F]"
+                  />
+                </div>
+
+                {/* Product Images (Multiple Uploads) */}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-xs font-semibold text-[#0F1115]">
+                      Product Images <span className="text-[#C81E2B]">*</span>{' '}
+                      <span className="font-normal text-slate-500">
+                        ({form.galleryImages.length}/{MAX_IMAGES_PER_PRODUCT} uploaded)
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowUrlAdder((prev) => !prev)}
+                      className="text-xs font-semibold text-[#1E3A5F] hover:text-[#C81E2B] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Link2 className="w-3.5 h-3.5" />
+                      <span>{showUrlAdder ? 'Hide URL Option' : 'Or add image by HTTPS URL'}</span>
+                    </button>
+                  </div>
+
+                  {/* Multi-File Upload Dropzone */}
                   <div
-                    key={idx}
-                    className={`border rounded-xl overflow-hidden bg-[#FAF8F5] flex flex-col justify-between ${
-                      img.isPrimary ? 'border-[#9E472A]' : 'border-[#E6E0D7]'
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDraggingFiles(true);
+                    }}
+                    onDragLeave={() => setIsDraggingFiles(false)}
+                    onDrop={handleDropFiles}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors ${
+                      isDraggingFiles
+                        ? 'border-[#C81E2B] bg-red-50/40'
+                        : 'border-slate-300 bg-[#F8F9FB] hover:border-[#1E3A5F] hover:bg-slate-50'
                     }`}
                   >
-                    <div className="aspect-[4/3] bg-white relative overflow-hidden">
-                      <img
-                        src={img.url}
-                        alt={img.alt || `Photo ${idx + 1}`}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      onChange={handleUploadFiles}
+                      className="hidden"
+                    />
+                    <Upload className="w-6 h-6 text-[#1E3A5F] mx-auto mb-2" />
+                    <p className="text-sm font-semibold text-[#0F1115]">
+                      {uploadingImage ? 'Compressing & preparing images...' : 'Click to upload or drag & drop product photos'}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Select multiple JPG, PNG, or WebP files (up to {MAX_IMAGES_PER_PRODUCT}). Saved permanently with this product.
+                    </p>
+                  </div>
+
+                  {/* Optional HTTPS Image URL Adder */}
+                  {showUrlAdder && (
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="url"
+                        value={imageUrlInput}
+                        onChange={(e) => setImageUrlInput(e.target.value)}
+                        placeholder="https://example.com/product-photo.jpg"
+                        className="flex-1 min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md focus:outline-hidden focus:border-[#1E3A5F]"
                       />
-                      <span className="absolute top-2 left-2 px-2 py-0.5 bg-[#1C1C1C]/85 text-white text-[11px] font-tabular rounded">
-                        #{idx + 1} {img.isPrimary ? '· Primary' : ''}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={handleAddImageUrl}
+                        className="min-h-[40px] px-4 bg-[#1E3A5F] hover:bg-[#0F1115] text-white text-xs font-semibold rounded-md cursor-pointer transition-colors"
+                      >
+                        Add Image URL
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Uploaded / Added Gallery Preview Grid */}
+                  {form.galleryImages.length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                      {form.galleryImages.map((img, idx) => (
+                        <div
+                          key={img.id || `${idx}-${img.url.slice(0, 24)}`}
+                          className={`rounded-lg border overflow-hidden bg-white flex flex-col ${
+                            img.isPrimary ? 'border-[#C81E2B] ring-1 ring-[#C81E2B]' : 'border-slate-200'
+                          }`}
+                        >
+                          <div className="relative aspect-[4/5] bg-slate-100">
+                            <img
+                              src={img.url}
+                              alt={img.alt || `Product photo ${idx + 1}`}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                            {img.isPrimary && (
+                              <span className="absolute top-1.5 left-1.5 px-2 py-0.5 bg-[#C81E2B] text-white text-[10px] font-bold uppercase tracking-wider rounded-sm">
+                                Primary
+                              </span>
+                            )}
+                          </div>
+                          <div className="p-1.5 flex items-center justify-between gap-1 bg-slate-50 border-t border-slate-200">
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => handleSetPrimaryImage(idx)}
+                                title={img.isPrimary ? 'Primary image' : 'Set as primary image'}
+                                className={`p-1 rounded cursor-pointer ${
+                                  img.isPrimary
+                                    ? 'text-[#C81E2B]'
+                                    : 'text-slate-500 hover:text-[#0F1115]'
+                                }`}
+                              >
+                                <Star className={`w-3.5 h-3.5 ${img.isPrimary ? 'fill-current' : ''}`} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveImage(idx, -1)}
+                                disabled={idx === 0}
+                                title="Move earlier"
+                                className="p-1 text-slate-500 hover:text-[#0F1115] disabled:opacity-30 cursor-pointer"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveImage(idx, 1)}
+                                disabled={idx === form.galleryImages.length - 1}
+                                title="Move later"
+                                className="p-1 text-slate-500 hover:text-[#0F1115] disabled:opacity-30 cursor-pointer"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage(idx)}
+                              title="Remove image"
+                              className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Product Description */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#0F1115]" htmlFor="prod-desc">
+                    Product Description <span className="text-[#C81E2B]">*</span>
+                  </label>
+                  <textarea
+                    id="prod-desc"
+                    rows={5}
+                    value={form.description}
+                    onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
+                    placeholder="Write a clear, helpful description covering fit, material, occasions, and care details..."
+                    className="w-full p-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md focus:outline-hidden focus:border-[#1E3A5F]"
+                  />
+                </div>
+
+                {/* Category & Product Type / Subcategory */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-[#0F1115]" htmlFor="prod-cat">
+                      Product Category <span className="text-[#C81E2B]">*</span>
+                    </label>
+                    <select
+                      id="prod-cat"
+                      value={form.category}
+                      onChange={(e) => {
+                        const nextCat = e.target.value as ProductCategory;
+                        setForm((prev) => ({
+                          ...prev,
+                          category: nextCat,
+                          storeCategory: nextCat === 'fabrics' ? 'fabrics' : prev.storeCategory,
+                        }));
+                      }}
+                      className="w-full min-h-[42px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md focus:outline-hidden focus:border-[#1E3A5F]"
+                    >
+                      <option value="women">Women</option>
+                      <option value="men">Men</option>
+                      <option value="children">Children</option>
+                      {form.category === 'fabrics' && <option value="fabrics">Fabrics (Legacy)</option>}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-[#0F1115]" htmlFor="prod-type">
+                      Product Type / Subcategory
+                    </label>
+                    <input
+                      id="prod-type"
+                      type="text"
+                      value={form.subcategory}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          subcategory: e.target.value,
+                          productType: e.target.value,
+                        }))
+                      }
+                      placeholder="e.g., Dresses, Linen Shirts, Winter Coats"
+                      className="w-full min-h-[42px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md focus:outline-hidden focus:border-[#1E3A5F]"
+                    />
+                  </div>
+                </div>
+
+                {/* Pricing Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-[#0F1115]" htmlFor="prod-currency">
+                      Currency
+                    </label>
+                    <select
+                      id="prod-currency"
+                      value={form.currency}
+                      onChange={(e) => setForm((prev) => ({ ...prev, currency: e.target.value as ProductCurrency }))}
+                      className="w-full min-h-[42px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md focus:outline-hidden focus:border-[#1E3A5F]"
+                    >
+                      {CURRENCY_OPTIONS.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-[#0F1115]" htmlFor="prod-price">
+                      Product Price <span className="text-[#C81E2B]">*</span>
+                    </label>
+                    <input
+                      id="prod-price"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={form.sellingPrice}
+                      onChange={(e) => setForm((prev) => ({ ...prev, sellingPrice: e.target.value }))}
+                      placeholder="49.99"
+                      className="w-full min-h-[42px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md font-tabular focus:outline-hidden focus:border-[#1E3A5F]"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-[#0F1115]" htmlFor="prod-orig-price">
+                      Original Price <span className="font-normal text-slate-500">(Optional)</span>
+                    </label>
+                    <input
+                      id="prod-orig-price"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={form.originalPrice}
+                      onChange={(e) => setForm((prev) => ({ ...prev, originalPrice: e.target.value }))}
+                      placeholder="69.99"
+                      className="w-full min-h-[42px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md font-tabular focus:outline-hidden focus:border-[#1E3A5F]"
+                    />
+                  </div>
+                </div>
+
+                {previewDiscount > 0 && (
+                  <p className="text-xs font-semibold text-[#C81E2B] font-tabular">
+                    Discount automatically calculated: {previewDiscount}% OFF (strikethrough{' '}
+                    {formatCurrencyPrice(previewRegular, form.currency)})
+                  </p>
+                )}
+
+                {/* Amazon Affiliate Link */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#0F1115]" htmlFor="prod-affiliate">
+                    Amazon Affiliate Link <span className="text-[#C81E2B]">*</span>
+                  </label>
+                  <input
+                    id="prod-affiliate"
+                    type="url"
+                    value={form.affiliateUrl}
+                    onChange={(e) => setForm((prev) => ({ ...prev, affiliateUrl: e.target.value }))}
+                    placeholder="https://amzn.to/... or https://www.amazon.com/dp/...?tag=yourtag-20"
+                    className="w-full min-h-[42px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md focus:outline-hidden focus:border-[#1E3A5F]"
+                  />
+                  <p className="text-[11px] text-slate-500">
+                    Saved exactly as entered without modification. Shoppers clicking Shop Now go directly to this link.
+                  </p>
+                </div>
+
+                {/* Product Status (Published / Draft) */}
+                <div className="space-y-2 pt-1">
+                  <span className="text-xs font-semibold text-[#0F1115] block">
+                    Product Status
+                  </span>
+                  <div className="grid grid-cols-2 gap-3 max-w-md">
+                    <button
+                      type="button"
+                      onClick={() => setForm((prev) => ({ ...prev, published: true }))}
+                      className={`min-h-[42px] px-4 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+                        form.published
+                          ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                          : 'bg-[#F8F9FB] text-slate-700 border-slate-300 hover:border-[#0F1115]'
+                      }`}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Published</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setForm((prev) => ({ ...prev, published: false }))}
+                      className={`min-h-[42px] px-4 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+                        !form.published
+                          ? 'bg-[#0F1115] text-white border-[#0F1115]'
+                          : 'bg-[#F8F9FB] text-slate-700 border-slate-300 hover:border-[#0F1115]'
+                      }`}
+                    >
+                      <EyeOff className="w-3.5 h-3.5" />
+                      <span>Draft</span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              {/* Optional Merchandising, Attributes & SEO Accordion */}
+              <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowOptionalDetails((prev) => !prev)}
+                  className="w-full px-5 py-4 flex items-center justify-between text-left bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  <div>
+                    <h2 className="text-sm font-serif-heading font-bold text-[#0F1115]">
+                      Additional Details, Collections &amp; SEO (Optional)
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Collection placement, colors, sizes, brand, material, fabric notes, video URL, and SEO slug.
+                    </p>
+                  </div>
+                  {showOptionalDetails ? (
+                    <ChevronUp className="w-4 h-4 text-slate-600 shrink-0" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-slate-600 shrink-0" />
+                  )}
+                </button>
+
+                {showOptionalDetails && (
+                  <div className="p-5 sm:p-6 space-y-4 border-t border-slate-200">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#0F1115]">Collection</label>
+                        <select
+                          value={form.storeCategory}
+                          onChange={(e) => setForm((prev) => ({ ...prev, storeCategory: e.target.value }))}
+                          className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                        >
+                          {allCategories.map((cat) => (
+                            <option key={cat.slug} value={cat.slug}>
+                              {cat.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#0F1115]">Season</label>
+                        <select
+                          value={form.season}
+                          onChange={(e) => setForm((prev) => ({ ...prev, season: e.target.value as ProductSeason }))}
+                          className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                        >
+                          {SEASON_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#0F1115]">Brand</label>
+                        <input
+                          type="text"
+                          value={form.brand}
+                          onChange={(e) => setForm((prev) => ({ ...prev, brand: e.target.value }))}
+                          placeholder="Optional brand name"
+                          className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#0F1115]">Material / Fabric</label>
+                        <input
+                          type="text"
+                          value={form.material}
+                          onChange={(e) => setForm((prev) => ({ ...prev, material: e.target.value }))}
+                          placeholder="e.g., 100% Organic Cotton"
+                          className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#0F1115]">Colors (comma separated)</label>
+                        <input
+                          type="text"
+                          value={form.colorsInput}
+                          onChange={(e) => setForm((prev) => ({ ...prev, colorsInput: e.target.value }))}
+                          placeholder="Black, Navy, Ivory"
+                          className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#0F1115]">Sizes (comma separated)</label>
+                        <input
+                          type="text"
+                          value={form.sizesInput}
+                          onChange={(e) => setForm((prev) => ({ ...prev, sizesInput: e.target.value }))}
+                          placeholder="S, M, L, XL"
+                          className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#0F1115]">Collection Tag</label>
+                        <input
+                          type="text"
+                          value={form.collectionTag}
+                          onChange={(e) => setForm((prev) => ({ ...prev, collectionTag: e.target.value }))}
+                          placeholder="e.g., Spring Edit"
+                          className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#0F1115]">Availability</label>
+                        <select
+                          value={form.availability}
+                          onChange={(e) => setForm((prev) => ({ ...prev, availability: e.target.value as ProductAvailability }))}
+                          className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                        >
+                          <option value="check_amazon">Check Availability on Amazon</option>
+                          <option value="in_stock">In Stock</option>
+                          <option value="out_of_stock">Currently Out of Stock</option>
+                        </select>
+                      </div>
                     </div>
 
-                    <div className="p-3 space-y-2.5">
-                      <input
-                        type="text"
-                        value={img.alt}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setForm((prev) => ({
-                            ...prev,
-                            images: prev.images.map((item, i) =>
-                              i === idx ? { ...item, alt: val } : item
-                            ),
-                          }));
-                        }}
-                        placeholder="Image alt description"
-                        className="w-full px-2.5 py-1.5 bg-white border border-[#D9D1C5] rounded text-xs text-[#1C1C1C]"
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-[#0F1115]">Key Features (one per line)</label>
+                      <textarea
+                        rows={3}
+                        value={form.featuresInput}
+                        onChange={(e) => setForm((prev) => ({ ...prev, featuresInput: e.target.value }))}
+                        placeholder="Breathable midweight weave&#10;Machine washable cold&#10;Tailored relaxed fit"
+                        className="w-full p-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
                       />
+                    </div>
 
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => moveImage(idx, -1)}
-                            disabled={idx === 0}
-                            aria-label="Move photo earlier"
-                            className="p-1.5 bg-white border border-[#D9D1C5] rounded text-xs text-[#1C1C1C] disabled:opacity-40 cursor-pointer"
-                          >
-                            <ArrowLeft className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => moveImage(idx, 1)}
-                            disabled={idx === form.images.length - 1}
-                            aria-label="Move photo later"
-                            className="p-1.5 bg-white border border-[#D9D1C5] rounded text-xs text-[#1C1C1C] disabled:opacity-40 cursor-pointer"
-                          >
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-[#0F1115]">Fabric &amp; Care Note</label>
+                      <textarea
+                        rows={2}
+                        value={form.fabricNote}
+                        onChange={(e) => setForm((prev) => ({ ...prev, fabricNote: e.target.value }))}
+                        placeholder="Short textile insight about weave, drape, or seasonal comfort..."
+                        className="w-full p-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                      />
+                    </div>
 
-                        {!img.isPrimary && (
-                          <button
-                            type="button"
-                            onClick={() => setPrimaryImageIndex(idx)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-[#EFE9DF] border border-[#D9D1C5] rounded text-xs font-medium text-[#1C1C1C] cursor-pointer"
-                          >
-                            <Star className="w-3 h-3 text-[#9E472A]" />
-                            <span>Set Primary</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => removeImageIndex(idx)}
-                          aria-label="Remove photo"
-                          className="p-1.5 bg-white hover:bg-red-50 border border-[#D9D1C5] hover:border-red-300 rounded text-red-700 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#0F1115]">Product Video URL (HTTPS)</label>
+                        <input
+                          type="url"
+                          value={form.videoUrl}
+                          onChange={(e) => setForm((prev) => ({ ...prev, videoUrl: e.target.value }))}
+                          placeholder="https://youtube.com/... or .mp4"
+                          className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                        />
                       </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#0F1115]">Price Verified Date</label>
+                        <input
+                          type="date"
+                          value={form.priceVerifiedDate}
+                          onChange={(e) => setForm((prev) => ({ ...prev, priceVerifiedDate: e.target.value }))}
+                          className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#0F1115]">URL Slug</label>
+                        <input
+                          type="text"
+                          value={form.slug}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              slug: slugifyProductName(e.target.value),
+                              slugTouched: true,
+                            }))
+                          }
+                          placeholder="womens-linen-midi-dress"
+                          className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md font-mono"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#0F1115]">SEO Title</label>
+                        <input
+                          type="text"
+                          value={form.seoTitle}
+                          onChange={(e) => setForm((prev) => ({ ...prev, seoTitle: e.target.value }))}
+                          placeholder="Leave blank to use product title"
+                          className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-[#0F1115]">Meta Description</label>
+                      <textarea
+                        rows={2}
+                        value={form.metaDescription}
+                        onChange={(e) => setForm((prev) => ({ ...prev, metaDescription: e.target.value }))}
+                        placeholder="Optional search snippet (defaults to the first 155 characters of your description)"
+                        className="w-full p-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap gap-5 pt-2">
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F1115] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.featured}
+                          onChange={(e) => setForm((prev) => ({ ...prev, featured: e.target.checked }))}
+                          className="w-4 h-4 accent-[#C81E2B]"
+                        />
+                        <span>Show in Featured Products</span>
+                      </label>
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F1115] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.newArrival}
+                          onChange={(e) => setForm((prev) => ({ ...prev, newArrival: e.target.checked }))}
+                          className="w-4 h-4 accent-[#1E3A5F]"
+                        />
+                        <span>Show in Latest Arrivals</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Right Sticky Column: Live Card Preview & Save Actions */}
+            <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs font-semibold text-[#0F1115]">
+                  <span>Store Card Preview</span>
+                  <span className={form.published ? 'text-[#1E3A5F]' : 'text-slate-500'}>
+                    {form.published ? 'Published' : 'Draft'}
+                  </span>
+                </div>
+                <div className="relative aspect-[4/5] bg-slate-100">
+                  {previewPrimaryImg ? (
+                    <img
+                      src={previewPrimaryImg}
+                      alt={form.name || 'Product preview'}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 text-xs gap-2 p-6 text-center">
+                      <ImageIcon className="w-7 h-7" />
+                      <span>Upload an image to see your live preview</span>
+                    </div>
+                  )}
+                  {previewDiscount > 0 && (
+                    <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#C81E2B] text-white text-[11px] font-bold rounded-sm font-tabular">
+                      -{previewDiscount}%
+                    </span>
+                  )}
+                </div>
+                <div className="p-4 space-y-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1E3A5F]">
+                    {CATEGORY_LABELS[form.category]}
+                    {form.subcategory ? ` · ${form.subcategory}` : ''}
+                  </p>
+                  <h3 className="font-sans-display font-bold text-sm text-[#0F1115] line-clamp-2 min-h-[2.5rem]">
+                    {form.name || 'Your product title appears here'}
+                  </h3>
+                  <div className="flex items-baseline gap-2 font-tabular">
+                    <span className="text-lg font-bold text-[#0F1115]">
+                      {previewSellingPrice > 0
+                        ? formatCurrencyPrice(previewSellingPrice, form.currency)
+                        : '$0.00'}
+                    </span>
+                    {previewDiscount > 0 && (
+                      <span className="text-xs text-slate-400 line-through">
+                        {formatCurrencyPrice(previewRegular, form.currency)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="pt-1">
+                    <div className="w-full min-h-[38px] bg-[#C81E2B] text-white text-[11px] font-bold uppercase tracking-wider rounded-md flex items-center justify-center">
+                      Shop Now (Product Page)
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5">
+                <button
+                  type="button"
+                  disabled={saving || uploadingImage}
+                  onClick={() => handleSaveProduct(form.published)}
+                  className="w-full min-h-[46px] px-4 bg-[#C81E2B] hover:bg-[#A61722] text-white text-xs font-bold uppercase tracking-wider rounded-md cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  {saving
+                    ? 'Saving...'
+                    : form.existingProductId
+                      ? form.published
+                        ? 'Update & Keep Published'
+                        : 'Update Draft'
+                      : form.published
+                        ? 'Save & Publish Product'
+                        : 'Save as Draft'}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving || uploadingImage}
+                  onClick={() => handleSaveProduct(!form.published)}
+                  className="w-full min-h-[42px] px-4 bg-[#F8F9FB] hover:bg-slate-100 text-[#0F1115] border border-slate-300 text-xs font-semibold rounded-md cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  {form.published ? 'Save as Draft Instead' : 'Save & Publish Live Instead'}
+                </button>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {/* TAB: MANAGE CATEGORIES */}
+        {activeTab === 'categories' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <form
+              onSubmit={handleSaveCategory}
+              className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4"
+            >
+              <h2 className="text-lg font-serif-heading font-bold text-[#0F1115]">
+                {editingCatSlug ? 'Edit Collection Category' : 'Add Collection Category'}
+              </h2>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#0F1115]">Category Name</label>
+                <input
+                  type="text"
+                  required
+                  value={catName}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCatName(val);
+                    if (!editingCatSlug) setCatSlug(slugifyProductName(val));
+                  }}
+                  placeholder="e.g., Formal Wear"
+                  className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#0F1115]">Slug</label>
+                <input
+                  type="text"
+                  required
+                  disabled={Boolean(editingCatSlug)}
+                  value={catSlug}
+                  onChange={(e) => setCatSlug(slugifyProductName(e.target.value))}
+                  placeholder="formal-wear"
+                  className="w-full min-h-[40px] px-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md font-mono disabled:opacity-60"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#0F1115]">Description</label>
+                <textarea
+                  rows={3}
+                  value={catDescription}
+                  onChange={(e) => setCatDescription(e.target.value)}
+                  placeholder="Short description shown on the collection page."
+                  className="w-full p-3 text-sm bg-[#F8F9FB] border border-slate-300 rounded-md"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={savingCat}
+                  className="flex-1 min-h-[42px] bg-[#0F1115] hover:bg-[#C81E2B] text-white text-xs font-bold uppercase tracking-wider rounded-md cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  {savingCat ? 'Saving...' : editingCatSlug ? 'Update Category' : 'Add Category'}
+                </button>
+                {editingCatSlug && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingCatSlug(null);
+                      setCatName('');
+                      setCatSlug('');
+                      setCatDescription('');
+                    }}
+                    className="px-4 min-h-[42px] border border-slate-300 text-xs font-semibold rounded-md cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </form>
+
+            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200">
+                <h2 className="text-sm font-serif-heading font-bold text-[#0F1115]">
+                  Existing Collections ({allCategories.length})
+                </h2>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {allCategories.map((cat) => (
+                  <div key={cat.slug} className="p-4 flex items-start justify-between gap-4">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-sm text-[#0F1115]">{cat.name}</span>
+                        {cat.isDefault && (
+                          <span className="text-[11px] font-medium text-[#1E3A5F]">Built-in</span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 font-mono">/collections/{cat.slug}</p>
+                      {cat.description && (
+                        <p className="text-xs text-slate-600">{cat.description}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCatSlug(cat.slug);
+                          setCatName(cat.name);
+                          setCatSlug(cat.slug);
+                          setCatDescription(cat.description || '');
+                        }}
+                        className="p-2 text-slate-700 hover:text-[#0F1115] border border-slate-200 rounded-md cursor-pointer"
+                        title="Edit category"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      {!cat.isDefault && (
+                        confirmDeleteCatId === cat.id ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCategory(cat.id)}
+                              className="px-2 py-1 bg-[#C81E2B] text-white text-[11px] font-bold rounded cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteCatId(null)}
+                              className="px-2 py-1 bg-slate-100 text-slate-700 text-[11px] font-semibold rounded cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteCatId(cat.id)}
+                            className="p-2 text-red-600 hover:bg-red-50 border border-red-200 rounded-md cursor-pointer"
+                            title="Delete custom category"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )
+                      )}
                     </div>
                   </div>
                 ))}
               </div>
-            )}
-          </div>
-
-          {/* Section 5: Visibility & Search Engine Optimization */}
-          <div className="bg-white border border-[#E6E0D7] rounded-xl p-6 sm:p-8 space-y-6">
-            <h2 className="text-xl font-serif-heading font-bold text-[#1C1C1C] border-b border-[#F0EAE0] pb-3">
-              5. Visibility &amp; Product SEO
-            </h2>
-
-            <div className="flex flex-wrap gap-6">
-              <label className="flex items-center gap-2.5 text-sm font-medium text-[#1C1C1C] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.published}
-                  onChange={(e) => setForm((prev) => ({ ...prev, published: e.target.checked }))}
-                  className="w-4 h-4 accent-[#9E472A]"
-                />
-                <span>Published (visible on Storefront, Categories &amp; Search)</span>
-              </label>
-
-              <label className="flex items-center gap-2.5 text-sm font-medium text-[#1C1C1C] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.featured}
-                  onChange={(e) => setForm((prev) => ({ ...prev, featured: e.target.checked }))}
-                  className="w-4 h-4 accent-[#9E472A]"
-                />
-                <span>Featured Outfits Section</span>
-              </label>
-
-              <label className="flex items-center gap-2.5 text-sm font-medium text-[#1C1C1C] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.newArrival}
-                  onChange={(e) => setForm((prev) => ({ ...prev, newArrival: e.target.checked }))}
-                  className="w-4 h-4 accent-[#9E472A]"
-                />
-                <span>New Arrivals Section</span>
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <label className="font-semibold text-[#1C1C1C]">SEO Title Tag</label>
-                  <span className="text-[#7A7266] font-tabular">{form.seoTitle.length} / 160</span>
-                </div>
-                <input
-                  type="text"
-                  maxLength={160}
-                  value={form.seoTitle}
-                  onChange={(e) => setForm((prev) => ({ ...prev, seoTitle: e.target.value }))}
-                  placeholder="Optional custom title for Google Search results"
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <label className="font-semibold text-[#1C1C1C]">Meta Description</label>
-                  <span className="text-[#7A7266] font-tabular">{form.metaDescription.length} / 320</span>
-                </div>
-                <input
-                  type="text"
-                  maxLength={320}
-                  value={form.metaDescription}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, metaDescription: e.target.value }))
-                  }
-                  placeholder="Short search snippet summary (120-160 characters ideal)"
-                  className="w-full px-3.5 py-2.5 min-h-[42px] bg-[#FAF8F5] border border-[#D4CCC0] rounded-md text-sm text-[#1C1C1C] focus:outline-none focus:border-[#1C1C1C]"
-                />
-              </div>
             </div>
           </div>
-
-          {/* Submit Buttons */}
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => setMode('list')}
-              className="px-5 py-3 min-h-[44px] bg-white hover:bg-[#FAF8F5] border border-[#D4CCC0] text-[#1C1C1C] text-xs font-semibold rounded-md transition-colors cursor-pointer"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="button"
-              disabled={savingProduct}
-              onClick={(e) => handleSubmitProduct(e, false)}
-              className="px-5 py-3 min-h-[44px] bg-[#F4EFEA] hover:bg-[#E8E0D4] border border-[#D4CCC0] text-[#1C1C1C] text-xs font-semibold rounded-md transition-colors cursor-pointer disabled:opacity-50"
-            >
-              Save as Draft
-            </button>
-
-            <button
-              type="submit"
-              disabled={savingProduct}
-              onClick={() => {}}
-              className="inline-flex items-center gap-2 px-6 py-3 min-h-[44px] bg-[#1C1C1C] hover:bg-[#9E472A] text-white text-xs font-semibold rounded-md transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {savingProduct ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Saving Product...</span>
-                </>
-              ) : (
-                <>
-                  <Check className="w-4 h-4" />
-                  <span>{form.published ? 'Publish Product Live' : 'Save Product'}</span>
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      )}
+        )}
+      </main>
     </div>
   );
 };

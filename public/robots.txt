@@ -1,5 +1,25 @@
 # robots.txt for https://elitefabrics.online/
+
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /admin/login
+
+User-agent: Mediapartners-Google
+Allow: /
+Disallow: /admin
+Disallow: /admin/login
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+Disallow: /admin/login
+
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /admin/login
 
+Sitemap: https://elitefabrics.online/sitemap-index.xml
 Sitemap: https://elitefabrics.online/sitemap.xml
+Sitemap: https://elitefabrics.online/image-sitemap.xml

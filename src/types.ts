@@ -244,11 +244,24 @@ export interface GlobalIndustryProfile {
 // STOREFRONT & AFFILIATE PRODUCT TYPES
 // ==========================================
 
-export type ProductCategory = 'men' | 'women' | 'children';
+export type ProductCategory = 'men' | 'women' | 'children' | 'fabrics';
+
+export type ProductSeason = '' | 'Summer' | 'Winter' | 'All Season';
 
 export type ProductCurrency = 'USD' | 'GBP' | 'CAD' | 'EUR' | 'PKR' | 'INR';
 
 export type ProductAvailability = 'in_stock' | 'out_of_stock' | 'check_amazon';
+
+export interface StoreCategoryItem {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  ownerUid?: string;
+  isDefault?: boolean;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
 
 export interface ProductImageItem {
   id: string;
@@ -267,16 +280,26 @@ export interface Product {
   slug: string;
   name: string;
   category: ProductCategory;
+  storeCategory?: string;
   collectionTag: string;
   description: string;
   fabricNote: string;
+  subcategory?: string;
+  productType?: string;
+  season?: ProductSeason;
+  brand?: string;
+  material?: string;
+  features?: string[];
   colors: string[];
   sizes: string[];
   currency: ProductCurrency;
   regularPrice: number;
   salePrice: number;
   discountPercent: number;
+  amazonProductUrl?: string;
   affiliateUrl: string;
+  videoUrl?: string;
+  priceVerifiedDate?: string;
   availability: ProductAvailability;
   primaryImage: string;
   imageCount: number;

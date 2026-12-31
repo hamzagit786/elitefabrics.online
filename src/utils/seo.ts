@@ -48,14 +48,19 @@ export function updateDocumentSEO(config: DocumentSEOConfig): void {
   }
   canonicalLink.setAttribute('href', config.canonicalUrl);
 
+  const DEFAULT_OG_IMAGE = 'https://elitefabrics.online/icon-512x512.png';
+  const resolvedOgImage = config.ogImage && config.ogImage.startsWith('https://')
+    ? config.ogImage
+    : DEFAULT_OG_IMAGE;
+
   setMetaTag('property', 'og:title', config.title);
   setMetaTag('property', 'og:description', config.description);
   setMetaTag('property', 'og:url', config.canonicalUrl);
   setMetaTag('property', 'og:type', config.ogType || 'website');
   setMetaTag('property', 'og:site_name', 'Elite Fabrics');
-  if (config.ogImage) {
-    setMetaTag('property', 'og:image', config.ogImage);
-  }
+  setMetaTag('property', 'og:locale', 'en_US');
+  setMetaTag('property', 'og:image', resolvedOgImage);
+  setMetaTag('property', 'og:image:alt', config.title);
 
   if (config.publishedTime) {
     setMetaTag('property', 'article:published_time', config.publishedTime);
@@ -70,6 +75,8 @@ export function updateDocumentSEO(config: DocumentSEOConfig): void {
   setMetaTag('name', 'twitter:card', 'summary_large_image');
   setMetaTag('name', 'twitter:title', config.title);
   setMetaTag('name', 'twitter:description', config.description);
+  setMetaTag('name', 'twitter:image', resolvedOgImage);
+  setMetaTag('name', 'twitter:url', config.canonicalUrl);
 
   let schemaScript = document.getElementById('dynamic-seo-schema');
   if (!schemaScript) {

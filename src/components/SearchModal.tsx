@@ -48,9 +48,17 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           (p) =>
             p.name.toLowerCase().includes(q) ||
             p.category.toLowerCase().includes(q) ||
+            (p.storeCategory || '').toLowerCase().includes(q) ||
+            (p.subcategory || '').toLowerCase().includes(q) ||
+            (p.productType || '').toLowerCase().includes(q) ||
+            (p.brand || '').toLowerCase().includes(q) ||
+            (p.material || '').toLowerCase().includes(q) ||
+            (p.season || '').toLowerCase().includes(q) ||
             p.collectionTag.toLowerCase().includes(q) ||
             p.description.toLowerCase().includes(q) ||
-            p.fabricNote.toLowerCase().includes(q)
+            p.fabricNote.toLowerCase().includes(q) ||
+            p.colors.some((c) => c.toLowerCase().includes(q)) ||
+            (p.features || []).some((f) => f.toLowerCase().includes(q))
         )
         .slice(0, 6)
     : [];
@@ -102,8 +110,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
     : [];
 
   const allKeywords = [
-    'Linen Shirt',
-    'Cotton Dress',
+    'Summer Outfits',
+    'Winter Outfits',
     'GSM Calculator',
     'Shrinkage Calculator',
     'Cotton GSM',
@@ -144,29 +152,29 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-black/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-[#0F1115]/70 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-[#FAF8F5] border border-[#E6E0D7] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
+        className="w-full max-w-2xl bg-[#F8F9FB] border border-slate-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}
-        <div className="p-4 sm:p-5 border-b border-[#E6E0D7] flex items-center gap-3 bg-white">
-          <Search className="w-5 h-5 text-[#8C8478] shrink-0" />
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center gap-3 bg-white">
+          <Search className="w-5 h-5 text-[#1E3A5F] shrink-0" />
           <input
             ref={inputRef}
             type="text"
-            placeholder="Search outfits, categories, GSM tools, fabric profiles..."
+            placeholder="Search outfits, collections, GSM tools, fabric profiles..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full text-sm sm:text-base bg-transparent focus:outline-hidden text-[#1C1C1C] placeholder-[#8C8478]"
+            className="w-full text-sm sm:text-base bg-transparent focus:outline-hidden text-[#0F1115] placeholder-slate-400"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="text-xs text-[#8C8478] hover:text-[#1C1C1C] px-2 py-1 cursor-pointer"
+              className="text-xs text-slate-500 hover:text-[#0F1115] px-2 py-1 cursor-pointer"
             >
               Clear
             </button>
@@ -174,7 +182,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-[#8C8478] hover:text-[#1C1C1C] rounded-md cursor-pointer"
+            className="p-1 text-slate-500 hover:text-[#C81E2B] rounded-md cursor-pointer"
             aria-label="Close search"
           >
             <X className="w-5 h-5" />
@@ -183,8 +191,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
         {/* Autocomplete Suggestions Strip */}
         {suggestedKeywords.length > 0 && (
-          <div className="px-4 py-2 bg-[#F9F6F0] border-b border-[#EAE3D6] flex items-center gap-2 text-xs">
-            <span className="text-[11px] uppercase text-[#9E472A] font-semibold shrink-0">
+          <div className="px-4 py-2 bg-white border-b border-slate-200 flex items-center gap-2 text-xs">
+            <span className="text-[11px] uppercase text-[#C81E2B] font-semibold shrink-0">
               Suggestions:
             </span>
             <div className="flex items-center gap-1.5 overflow-x-auto">
@@ -193,7 +201,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                   key={k}
                   type="button"
                   onClick={() => setQuery(k)}
-                  className="px-2.5 py-0.5 bg-white border border-[#DDD5C7] rounded text-xs text-[#4A453E] hover:border-[#9E472A] hover:text-[#9E472A] whitespace-nowrap cursor-pointer"
+                  className="px-2.5 py-0.5 bg-[#F8F9FB] border border-slate-300 rounded text-xs text-slate-700 hover:border-[#C81E2B] hover:text-[#C81E2B] whitespace-nowrap cursor-pointer"
                 >
                   {k}
                 </button>
@@ -203,7 +211,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         )}
 
         {/* Filter Controls */}
-        <div className="px-4 py-2 bg-[#F5EFE6] border-b border-[#E8E2D8] flex items-center gap-1.5 overflow-x-auto text-xs">
+        <div className="px-4 py-2 bg-slate-100 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto text-xs">
           {(['All', 'Products', 'Tools', 'Articles', 'Fabrics', 'Comparisons', 'Glossary'] as SearchFilterCategory[]).map(
             (cat) => (
               <button
@@ -212,8 +220,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 onClick={() => setActiveCategory(cat)}
                 className={`px-3 py-1 rounded-md text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   activeCategory === cat
-                    ? 'bg-[#1C1C1C] text-white'
-                    : 'bg-white text-[#4A453E] border border-[#DDD5C7] hover:bg-[#FAF8F5]'
+                    ? 'bg-[#0F1115] text-white'
+                    : 'bg-white text-slate-700 border border-slate-300 hover:border-[#1E3A5F]'
                 }`}
               >
                 {cat}
@@ -225,71 +233,84 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         {/* Search Results */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 text-xs">
           {!query ? (
-            <div className="text-center py-6 text-[#7A7265] space-y-4">
-              <p className="font-serif-heading text-lg font-bold text-[#1C1C1C]">
-                Search Store &amp; Textile Library
+            <div className="text-center py-6 text-slate-600 space-y-4">
+              <p className="font-serif-heading text-lg font-bold text-[#0F1115]">
+                Search Store &amp; Fabric Guides
               </p>
               <p className="text-xs max-w-md mx-auto">
-                Search live outfits across Men&apos;s, Women&apos;s, and Children&apos;s collections alongside 12 calculators, 69+ articles, and 38 fabric profiles.
+                Search outfits across Men&apos;s, Women&apos;s, and Children&apos;s departments alongside 12 calculators, 77+ articles, and 38 fabric profiles.
               </p>
 
               <div className="flex flex-wrap justify-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => handleSelect('men')}
-                  className="px-3 py-1.5 bg-[#1C1C1C] text-white rounded text-xs font-semibold cursor-pointer"
+                  className="px-3.5 py-1.5 bg-[#0F1115] hover:bg-[#C81E2B] text-white rounded text-xs font-semibold cursor-pointer transition-colors"
                 >
-                  Browse Men
+                  Men
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSelect('women')}
-                  className="px-3 py-1.5 bg-[#1C1C1C] text-white rounded text-xs font-semibold cursor-pointer"
+                  className="px-3.5 py-1.5 bg-[#0F1115] hover:bg-[#C81E2B] text-white rounded text-xs font-semibold cursor-pointer transition-colors"
                 >
-                  Browse Women
+                  Women
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSelect('children')}
-                  className="px-3 py-1.5 bg-[#1C1C1C] text-white rounded text-xs font-semibold cursor-pointer"
+                  className="px-3.5 py-1.5 bg-[#0F1115] hover:bg-[#C81E2B] text-white rounded text-xs font-semibold cursor-pointer transition-colors"
                 >
-                  Browse Children
+                  Children
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelect('collection', 'summer-outfits')}
+                  className="px-3.5 py-1.5 bg-[#1E3A5F] hover:bg-[#0F1115] text-white rounded text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  Summer Outfits
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelect('collection', 'winter-outfits')}
+                  className="px-3.5 py-1.5 bg-[#1E3A5F] hover:bg-[#0F1115] text-white rounded text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  Winter Outfits
                 </button>
               </div>
 
               <div className="pt-2">
-                <span className="text-[11px] uppercase tracking-wider text-[#9E472A] font-semibold block mb-2">
+                <span className="text-[11px] uppercase tracking-wider text-[#C81E2B] font-semibold block mb-2">
                   Popular Guides &amp; Tools
                 </span>
                 <div className="flex flex-wrap justify-center gap-1.5 text-xs">
-                  <button type="button" onClick={() => handleQuickSearch('GSM Calculator', 'Tools')} className="px-2.5 py-1 bg-white border border-[#DDD5C7] rounded hover:border-[#1C1C1C] cursor-pointer">
+                  <button type="button" onClick={() => handleQuickSearch('GSM Calculator', 'Tools')} className="px-2.5 py-1 bg-white border border-slate-300 rounded hover:border-[#0F1115] cursor-pointer">
                     GSM Calculator
                   </button>
-                  <button type="button" onClick={() => handleQuickSearch('Cotton GSM', 'Articles')} className="px-2.5 py-1 bg-white border border-[#DDD5C7] rounded hover:border-[#1C1C1C] cursor-pointer">
+                  <button type="button" onClick={() => handleQuickSearch('Cotton GSM', 'Articles')} className="px-2.5 py-1 bg-white border border-slate-300 rounded hover:border-[#0F1115] cursor-pointer">
                     Cotton GSM
                   </button>
-                  <button type="button" onClick={() => handleQuickSearch('Shrinkage', 'Tools')} className="px-2.5 py-1 bg-white border border-[#DDD5C7] rounded hover:border-[#1C1C1C] cursor-pointer">
+                  <button type="button" onClick={() => handleQuickSearch('Shrinkage', 'Tools')} className="px-2.5 py-1 bg-white border border-slate-300 rounded hover:border-[#0F1115] cursor-pointer">
                     Shrinkage Calculator
                   </button>
-                  <button type="button" onClick={() => handleQuickSearch('Lawn', 'Fabrics')} className="px-2.5 py-1 bg-white border border-[#DDD5C7] rounded hover:border-[#1C1C1C] cursor-pointer">
+                  <button type="button" onClick={() => handleQuickSearch('Lawn', 'Fabrics')} className="px-2.5 py-1 bg-white border border-slate-300 rounded hover:border-[#0F1115] cursor-pointer">
                     Pakistani Lawn
                   </button>
                 </div>
               </div>
             </div>
           ) : totalMatches === 0 ? (
-            <div className="text-center py-8 text-[#7A7265]">
-              <p className="font-serif-heading text-base font-bold text-[#1C1C1C]">
+            <div className="text-center py-8 text-slate-600">
+              <p className="font-serif-heading text-base font-bold text-[#0F1115]">
                 No matches found for &ldquo;{query}&rdquo;
               </p>
               <p className="text-xs mt-1">Try another keyword or switch category filters.</p>
             </div>
           ) : (
             <div className="space-y-6">
-              {/* Storefront Products */}
               {showProducts && (
                 <div>
-                  <span className="text-xs uppercase tracking-wider text-[#9E472A] font-semibold flex items-center gap-1.5 mb-2">
+                  <span className="text-xs uppercase tracking-wider text-[#C81E2B] font-semibold flex items-center gap-1.5 mb-2">
                     <ShoppingBag className="w-3.5 h-3.5" /> Outfits &amp; Apparel ({matchedProducts.length})
                   </span>
                   <div className="space-y-2">
@@ -300,7 +321,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                         <div
                           key={p.id}
                           onClick={() => handleSelect('product', p.slug)}
-                          className="p-3 bg-white hover:bg-[#F5F0E8] border border-[#E6E0D7] rounded-lg cursor-pointer flex items-center justify-between gap-3 transition-colors"
+                          className="p-3 bg-white hover:bg-slate-50 border border-slate-200 hover:border-[#1E3A5F] rounded-lg cursor-pointer flex items-center justify-between gap-3 transition-colors"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             {p.primaryImage && (
@@ -308,26 +329,26 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                                 src={p.primaryImage}
                                 alt={p.name}
                                 referrerPolicy="no-referrer"
-                                className="w-11 h-11 rounded object-cover border border-[#E6E0D7] shrink-0"
+                                className="w-11 h-11 rounded object-cover border border-slate-200 shrink-0"
                               />
                             )}
                             <div className="min-w-0">
-                              <div className="font-serif-heading font-bold text-sm text-[#1C1C1C] truncate">
+                              <div className="font-sans-display font-bold text-sm text-[#0F1115] truncate">
                                 {p.name}
                               </div>
-                              <div className="text-xs text-[#6B655C] font-tabular flex items-center gap-2">
+                              <div className="text-xs text-slate-500 font-tabular flex items-center gap-2">
                                 <span>{CATEGORY_LABELS[p.category]}</span>
                                 <span aria-hidden="true">·</span>
-                                <span className="font-semibold text-[#1C1C1C]">
+                                <span className="font-semibold text-[#0F1115]">
                                   {formatCurrencyPrice(activePrice, p.currency)}
                                 </span>
                                 {discount > 0 && (
-                                  <span className="text-[#9E472A] font-semibold">{discount}% OFF</span>
+                                  <span className="text-[#C81E2B] font-semibold">{discount}% OFF</span>
                                 )}
                               </div>
                             </div>
                           </div>
-                          <ArrowRight className="w-4 h-4 text-[#8C8478] shrink-0" />
+                          <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
                         </div>
                       );
                     })}
@@ -335,10 +356,9 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 </div>
               )}
 
-              {/* Tools & Calculators */}
               {showTools && (
                 <div>
-                  <span className="text-xs uppercase tracking-wider text-[#9E472A] font-semibold flex items-center gap-1.5 mb-2">
+                  <span className="text-xs uppercase tracking-wider text-[#1E3A5F] font-semibold flex items-center gap-1.5 mb-2">
                     <Scale className="w-3.5 h-3.5" /> Interactive Tools ({matchedTools.length})
                   </span>
                   <div className="space-y-2">
@@ -346,55 +366,53 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       <div
                         key={t.id}
                         onClick={() => handleSelect('tools', t.slug)}
-                        className="p-3 bg-white hover:bg-[#F5F0E8] border border-[#E6E0D7] rounded-lg cursor-pointer flex items-center justify-between transition-colors"
+                        className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg cursor-pointer flex items-center justify-between transition-colors"
                       >
                         <div>
-                          <div className="font-serif-heading font-bold text-sm text-[#1C1C1C]">
+                          <div className="font-sans-display font-bold text-sm text-[#0F1115]">
                             {t.title}
                           </div>
-                          <div className="text-xs text-[#7A7265] mt-0.5 line-clamp-1">
+                          <div className="text-xs text-slate-500 mt-0.5 line-clamp-1">
                             {t.shortDescription}
                           </div>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-[#8C8478] shrink-0" />
+                        <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Articles & Guides */}
               {showArticles && (
                 <div>
-                  <span className="text-xs uppercase tracking-wider text-[#9E472A] font-semibold flex items-center gap-1.5 mb-2">
-                    <BookOpen className="w-3.5 h-3.5" /> Educational Guides ({matchedArticles.length})
+                  <span className="text-xs uppercase tracking-wider text-[#1E3A5F] font-semibold flex items-center gap-1.5 mb-2">
+                    <BookOpen className="w-3.5 h-3.5" /> Fabric Guides ({matchedArticles.length})
                   </span>
                   <div className="space-y-2">
                     {matchedArticles.map((a) => (
                       <div
                         key={a.id}
                         onClick={() => handleSelect('article', a.slug)}
-                        className="p-3 bg-white hover:bg-[#F5F0E8] border border-[#E6E0D7] rounded-lg cursor-pointer flex items-center justify-between transition-colors"
+                        className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg cursor-pointer flex items-center justify-between transition-colors"
                       >
                         <div>
-                          <div className="font-serif-heading font-bold text-sm text-[#1C1C1C]">
+                          <div className="font-sans-display font-bold text-sm text-[#0F1115]">
                             {a.title}
                           </div>
-                          <div className="text-xs text-[#7A7265]">
+                          <div className="text-xs text-slate-500">
                             {a.category} · {a.readTime}
                           </div>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-[#8C8478] shrink-0" />
+                        <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Fabrics */}
               {showFabrics && (
                 <div>
-                  <span className="text-xs uppercase tracking-wider text-[#9E472A] font-semibold flex items-center gap-1.5 mb-2">
+                  <span className="text-xs uppercase tracking-wider text-[#1E3A5F] font-semibold flex items-center gap-1.5 mb-2">
                     <Layers className="w-3.5 h-3.5" /> Fabric Types ({matchedFabrics.length})
                   </span>
                   <div className="space-y-2">
@@ -402,27 +420,26 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       <div
                         key={f.id}
                         onClick={() => handleSelect('fabric', f.slug)}
-                        className="p-3 bg-white hover:bg-[#F5F0E8] border border-[#E6E0D7] rounded-lg cursor-pointer flex items-center justify-between transition-colors"
+                        className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg cursor-pointer flex items-center justify-between transition-colors"
                       >
                         <div>
-                          <div className="font-serif-heading font-bold text-sm text-[#1C1C1C]">
+                          <div className="font-sans-display font-bold text-sm text-[#0F1115]">
                             {f.name}
                           </div>
-                          <div className="text-xs text-[#7A7265]">
+                          <div className="text-xs text-slate-500">
                             {f.fiberComposition} · {f.weightGsm.split('(')[0]}
                           </div>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-[#8C8478] shrink-0" />
+                        <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Comparisons */}
               {showComparisons && (
                 <div>
-                  <span className="text-xs uppercase tracking-wider text-[#9E472A] font-semibold flex items-center gap-1.5 mb-2">
+                  <span className="text-xs uppercase tracking-wider text-[#1E3A5F] font-semibold flex items-center gap-1.5 mb-2">
                     <Scale className="w-3.5 h-3.5" /> Comparisons ({matchedComparisons.length})
                   </span>
                   <div className="space-y-2">
@@ -430,27 +447,26 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       <div
                         key={c.id}
                         onClick={() => handleSelect('comparison', c.slug)}
-                        className="p-3 bg-white hover:bg-[#F5F0E8] border border-[#E6E0D7] rounded-lg cursor-pointer flex items-center justify-between transition-colors"
+                        className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg cursor-pointer flex items-center justify-between transition-colors"
                       >
                         <div>
-                          <div className="font-serif-heading font-bold text-sm text-[#1C1C1C]">
+                          <div className="font-sans-display font-bold text-sm text-[#0F1115]">
                             {c.title}
                           </div>
-                          <div className="text-xs text-[#7A7265]">
+                          <div className="text-xs text-slate-500">
                             {c.fabricA.name} vs. {c.fabricB.name}
                           </div>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-[#8C8478] shrink-0" />
+                        <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Glossary */}
               {showGlossary && (
                 <div>
-                  <span className="text-xs uppercase tracking-wider text-[#9E472A] font-semibold flex items-center gap-1.5 mb-2">
+                  <span className="text-xs uppercase tracking-wider text-[#1E3A5F] font-semibold flex items-center gap-1.5 mb-2">
                     <BookA className="w-3.5 h-3.5" /> Glossary Terms ({matchedGlossary.length})
                   </span>
                   <div className="space-y-2">
@@ -458,18 +474,18 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       <div
                         key={idx}
                         onClick={() => handleSelect('glossary')}
-                        className="p-3 bg-white hover:bg-[#F5F0E8] border border-[#E6E0D7] rounded-lg cursor-pointer flex items-center justify-between transition-colors"
+                        className="p-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg cursor-pointer flex items-center justify-between transition-colors"
                       >
                         <div>
-                          <div className="font-serif-heading font-bold text-sm text-[#1C1C1C]">
+                          <div className="font-sans-display font-bold text-sm text-[#0F1115]">
                             {g.term}{' '}
-                            <span className="font-normal text-xs text-[#8C8478]">
+                            <span className="font-normal text-xs text-slate-400">
                               ({g.category})
                             </span>
                           </div>
-                          <div className="text-xs text-[#5C5549] line-clamp-1">{g.definition}</div>
+                          <div className="text-xs text-slate-600 line-clamp-1">{g.definition}</div>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-[#8C8478] shrink-0" />
+                        <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
                       </div>
                     ))}
                   </div>
@@ -480,7 +496,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         </div>
 
         {/* Shortcut Footer */}
-        <div className="px-5 py-3 bg-[#F0EAE0] border-t border-[#E6E0D7] flex items-center justify-between text-xs text-[#7A7265]">
+        <div className="px-5 py-3 bg-slate-100 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
           <span>
             Shortcut: <strong>⌘K</strong> or <strong>Ctrl+K</strong>
           </span>

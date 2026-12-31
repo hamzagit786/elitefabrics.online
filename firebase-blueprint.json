@@ -2,7 +2,7 @@
   "entities": {
     "Product": {
       "title": "Store Product",
-      "description": "An international fashion or outfit affiliate product published on the Elite Fabrics storefront.",
+      "description": "An international fashion, outfit, or fabric affiliate product published on the Elite Fabrics marketplace.",
       "type": "object",
       "properties": {
         "id": {
@@ -27,8 +27,15 @@
         },
         "category": {
           "type": "string",
-          "enum": ["men", "women", "children"],
-          "description": "Primary storefront department category."
+          "enum": ["men", "women", "children", "fabrics"],
+          "description": "Primary storefront department (Men, Women, Children, Fabrics)."
+        },
+        "storeCategory": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "Marketplace category slug (summer-outfits, winter-outfits, fabrics, other, or custom)."
         },
         "collectionTag": {
           "type": "string",
@@ -46,6 +53,35 @@
           "maxLength": 600,
           "description": "Optional textile fabric note linking shoppers to fabric care or guide info."
         },
+        "subcategory": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional garment or textile subcategory (e.g., Dresses, Linen Shirts, Suiting)."
+        },
+        "productType": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional concise product type label."
+        },
+        "season": {
+          "type": "string",
+          "enum": ["", "Summer", "Winter", "All Season"],
+          "description": "Optional seasonal classification."
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional verified product brand name."
+        },
+        "material": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional verified fabric or material composition."
+        },
+        "features": {
+          "type": "array",
+          "description": "Optional bounded list of verified product features (up to 12 items)."
+        },
         "colors": {
           "type": "array",
           "description": "Bounded list of available color options (up to 20 items)."
@@ -61,21 +97,38 @@
         },
         "regularPrice": {
           "type": "number",
-          "description": "Standard list price (strictly greater than 0)."
+          "description": "Original / list price (strictly greater than 0)."
         },
         "salePrice": {
           "type": "number",
-          "description": "Active price shown to shoppers (strictly greater than 0 and less than or equal to regularPrice)."
+          "description": "Selling price shown to shoppers (strictly greater than 0 and less than or equal to regularPrice)."
         },
         "discountPercent": {
           "type": "integer",
           "description": "Verified discount percentage derived strictly from regularPrice and salePrice (0 to 99)."
         },
+        "amazonProductUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^(|https://.+)$",
+          "description": "Editable source Amazon product URL, stored separately from the affiliate link."
+        },
         "affiliateUrl": {
           "type": "string",
           "maxLength": 1000,
           "pattern": "^(|https://.+)$",
-          "description": "Exact HTTPS Amazon affiliate URL for the Shop Now CTA (empty string if unavailable)."
+          "description": "Exact HTTPS affiliate URL for the Buy Now CTA (never altered automatically)."
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^(|https://.+)$",
+          "description": "Optional HTTPS product video URL (MP4/WebM/YouTube/Vimeo)."
+        },
+        "priceVerifiedDate": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional date string indicating when the admin manually verified the price."
         },
         "availability": {
           "type": "string",
@@ -97,7 +150,7 @@
         },
         "featured": {
           "type": "boolean",
-          "description": "Marks item for the Featured Outfits section on homepage."
+          "description": "Marks item for the Featured section on homepage."
         },
         "newArrival": {
           "type": "boolean",
@@ -161,7 +214,7 @@
     },
     "ProductImage": {
       "title": "Product Gallery Image",
-      "description": "Ordered high-resolution gallery image (compressed upload or HTTPS URL) for a product detail page.",
+      "description": "Ordered gallery image (compressed upload or HTTPS URL) for a product detail page.",
       "type": "object",
       "properties": {
         "id": {
@@ -238,6 +291,56 @@
         "updatedAt"
       ]
     },
+    "StoreCategory": {
+      "title": "Storefront Category",
+      "description": "Marketplace category managed from the seller center (e.g., Summer Outfits, Winter Outfits, Fabrics, Other).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "Category identifier matching URL slug."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "URL-safe slug for /collections/:slug."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Display name of the category."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Short descriptive summary for collection pages."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified admin owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["id", "slug", "name", "description", "ownerUid", "createdAt", "updatedAt"]
+    },
     "AdminUser": {
       "title": "Store Administrator",
       "description": "Server-validated administrator entry authorized to manage catalog items.",
@@ -277,7 +380,11 @@
     },
     "/products/{productId}/images/{imageId}": {
       "schema": { "$ref": "#/entities/ProductImage" },
-      "description": "Ordered multi-image gallery assets (supporting 5-12 images per product)."
+      "description": "Ordered multi-image gallery assets (supporting up to 5-12 images per product)."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/StoreCategory" },
+      "description": "Publicly readable storefront categories managed strictly by the verified admin."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminUser" },

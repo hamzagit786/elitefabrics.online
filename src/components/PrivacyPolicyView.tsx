@@ -18,7 +18,7 @@ export const PrivacyPolicyView: React.FC<PolicyViewProps> = ({ onNavigate }) => 
         </h1>
         <div className="flex flex-wrap items-center gap-4 text-xs text-[#7A7266] pt-1">
           <span className="flex items-center gap-1 font-mono">
-            <Calendar className="w-3.5 h-3.5" /> Last Updated: September 28, 2026
+            <Calendar className="w-3.5 h-3.5" /> Last Updated: December 31, 2026
           </span>
           <span>•</span>
           <span>Reviewed by: <strong className="text-[#1C1C1C]">Elite Fabrics Editorial &amp; Compliance Team</strong></span>
@@ -181,7 +181,7 @@ export const PrivacyPolicyView: React.FC<PolicyViewProps> = ({ onNavigate }) => 
             </div>
           </div>
           <p className="text-xs text-[#6B6355]">
-            If you make a request regarding any of these rights, we have one month to respond to you. Please contact our data privacy officer at <a href="mailto:contact@elitefabrics.online" className="text-[#9E472A] underline font-semibold">contact@elitefabrics.online</a> or <a href="mailto:hsiddique0321@gmail.com" className="text-[#9E472A] underline font-semibold">hsiddique0321@gmail.com</a>.
+            If you make a request regarding any of these rights, we have one month to respond to you. Please contact our data privacy contact at <a href="mailto:contact@elitefabrics.online" className="text-[#9E472A] underline font-semibold">contact@elitefabrics.online</a>.
           </p>
         </section>
 
@@ -255,7 +255,6 @@ export const PrivacyPolicyView: React.FC<PolicyViewProps> = ({ onNavigate }) => 
           </p>
           <div className="text-xs font-mono space-y-1 text-[#6B6355]">
             <p>Website: <a href="https://elitefabrics.online" className="text-[#9E472A]">https://elitefabrics.online/</a></p>
-            <p>Primary Contact: <a href="mailto:hsiddique0321@gmail.com" className="text-[#9E472A] underline">hsiddique0321@gmail.com</a></p>
             <p>Privacy Email: <a href="mailto:contact@elitefabrics.online" className="text-[#9E472A] underline">contact@elitefabrics.online</a></p>
             <p>Editorial Desk: <a href="mailto:editorial@elitefabrics.online" className="text-[#9E472A] underline">editorial@elitefabrics.online</a></p>
             <p>Direct Inquiries: <a href="https://wa.me/923192229067" target="_blank" rel="noopener noreferrer" className="text-[#9E472A] underline">WhatsApp Support Desk</a></p>

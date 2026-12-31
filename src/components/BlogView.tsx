@@ -29,6 +29,7 @@ export const BlogView: React.FC<BlogViewProps> = ({ onNavigate }) => {
 
   const categories = [
     'All',
+    'Fashion Fabrics',
     'Fabric Guides',
     'Beginner Guides',
     'Trending Fabrics',

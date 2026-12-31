@@ -10,6 +10,7 @@ import { SEWING_CARE_ARTICLES } from './articles/sewingCareArticles';
 import { FABRIC_TYPE_ARTICLES } from './articles/fabricTypeArticles';
 import { HOME_TEXTILE_ARTICLES } from './articles/homeTextileArticles';
 import { TEXTILE_EDUCATION_ARTICLES } from './articles/textileEducationArticles';
+import { FASHION_2027_ARTICLES } from './articles/fashion2027Articles';
 
 const BASE_ARTICLES: Article[] = [
   {
@@ -2106,6 +2107,7 @@ const BASE_ARTICLES: Article[] = [
 ];
 
 export const ARTICLES: Article[] = [
+  ...FASHION_2027_ARTICLES,
   ...NEW_FABRIC_TYPES_PART1,
   ...NEW_FABRIC_TYPES_PART2,
   ...NEW_COMPARISONS_PART1,

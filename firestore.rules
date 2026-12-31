@@ -43,10 +43,10 @@ service cloud.firestore {
     }
 
     function isValidSlug(slug) {
-      return slug is string && slug.size() >= 2 && slug.size() <= 160 && slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+      return slug is string && slug.size() >= 1 && slug.size() <= 160 && slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$');
     }
 
-    function isValidAffiliateUrl(url) {
+    function isValidOptionalHttpsUrl(url) {
       return url is string && url.size() <= 1000 && (
         url == '' || url.matches('^https://.+')
       );
@@ -75,21 +75,40 @@ service cloud.firestore {
         'published', 'featured', 'newArrival', 'seoTitle', 'metaDescription',
         'ownerUid', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
-        'id', 'slug', 'name', 'category', 'collectionTag', 'description', 'fabricNote',
+        'id', 'slug', 'name', 'category', 'storeCategory', 'collectionTag', 'description', 'fabricNote',
+        'subcategory', 'productType', 'season', 'brand', 'material', 'features',
         'colors', 'sizes', 'currency', 'regularPrice', 'salePrice', 'discountPercent',
-        'affiliateUrl', 'availability', 'primaryImage', 'imageCount',
+        'amazonProductUrl', 'affiliateUrl', 'videoUrl', 'priceVerifiedDate',
+        'availability', 'primaryImage', 'imageCount',
         'published', 'featured', 'newArrival', 'seoTitle', 'metaDescription',
         'ownerUid', 'createdAt', 'updatedAt'
       ]);
     }
 
+    function isValidOptionalMarketplaceFields(data) {
+      return (
+        (!('storeCategory' in data) || (data.storeCategory is string && data.storeCategory.size() <= 80 && isValidSlug(data.storeCategory))) &&
+        (!('subcategory' in data) || (data.subcategory is string && data.subcategory.size() <= 80)) &&
+        (!('productType' in data) || (data.productType is string && data.productType.size() <= 80)) &&
+        (!('season' in data) || (data.season is string && data.season in ['', 'Summer', 'Winter', 'All Season'])) &&
+        (!('brand' in data) || (data.brand is string && data.brand.size() <= 80)) &&
+        (!('material' in data) || (data.material is string && data.material.size() <= 200)) &&
+        (!('features' in data) || isValidStringArray(data.features, 12, 160)) &&
+        (!('amazonProductUrl' in data) || isValidOptionalHttpsUrl(data.amazonProductUrl)) &&
+        (!('videoUrl' in data) || isValidOptionalHttpsUrl(data.videoUrl)) &&
+        (!('priceVerifiedDate' in data) || (data.priceVerifiedDate is string && data.priceVerifiedDate.size() <= 40))
+      );
+    }
+
     function isValidProduct(data, productId) {
       return isValidProductKeys(data) &&
+        isValidOptionalMarketplaceFields(data) &&
         data.id == productId &&
         isValidId(data.id) &&
+        data.slug.size() >= 2 &&
         isValidSlug(data.slug) &&
         data.name is string && data.name.size() >= 2 && data.name.size() <= 160 &&
-        data.category in ['men', 'women', 'children'] &&
+        data.category in ['men', 'women', 'children', 'fabrics'] &&
         data.collectionTag is string && data.collectionTag.size() <= 80 &&
         data.description is string && data.description.size() >= 10 && data.description.size() <= 8000 &&
         data.fabricNote is string && data.fabricNote.size() <= 600 &&
@@ -100,7 +119,7 @@ service cloud.firestore {
         data.salePrice is number && data.salePrice > 0 && data.salePrice <= data.regularPrice &&
         data.discountPercent is int && data.discountPercent >= 0 && data.discountPercent <= 99 &&
         (data.salePrice < data.regularPrice || data.discountPercent == 0) &&
-        isValidAffiliateUrl(data.affiliateUrl) &&
+        isValidOptionalHttpsUrl(data.affiliateUrl) &&
         data.availability in ['in_stock', 'out_of_stock', 'check_amazon'] &&
         isValidImageString(data.primaryImage, 220000) &&
         data.imageCount is int && data.imageCount >= 0 && data.imageCount <= 12 &&
@@ -136,6 +155,25 @@ service cloud.firestore {
         isValidId(data.ownerUid);
     }
 
+    function isValidCategoryKeys(data) {
+      return data.keys().hasAll([
+        'id', 'slug', 'name', 'description', 'ownerUid', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'slug', 'name', 'description', 'ownerUid', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidCategory(data, categoryId) {
+      return isValidCategoryKeys(data) &&
+        data.id == categoryId &&
+        isValidSlug(categoryId) &&
+        categoryId.size() <= 80 &&
+        data.slug == categoryId &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.description is string && data.description.size() <= 400 &&
+        isValidId(data.ownerUid);
+    }
+
     // Collection: /admins/{adminId}
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && isEmailVerified() && (
@@ -151,6 +189,34 @@ service cloud.firestore {
         incoming().role in ['owner', 'admin'] &&
         incoming().createdAt == request.time;
       allow update, delete: if isValidId(adminId) && isBootstrappedAdmin();
+    }
+
+    // Collection: /categories/{categoryId}
+    // Storefront category labels are non-sensitive public data; writes strictly admin-only.
+    match /categories/{categoryId} {
+      allow get: if isValidSlug(categoryId);
+      allow list: if resource.data.slug is string && resource.data.name is string;
+
+      allow create: if isSignedIn() &&
+        isValidSlug(categoryId) &&
+        isValidCategory(incoming(), categoryId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidSlug(categoryId) &&
+        isValidCategory(incoming(), categoryId) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'updatedAt'
+        ]);
+
+      allow delete: if isValidSlug(categoryId) && isAdmin();
     }
 
     // Collection: /products/{productId}
@@ -177,9 +243,11 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         isAdmin() && (
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'slug', 'name', 'category', 'collectionTag', 'description', 'fabricNote',
+            'slug', 'name', 'category', 'storeCategory', 'collectionTag', 'description', 'fabricNote',
+            'subcategory', 'productType', 'season', 'brand', 'material', 'features',
             'colors', 'sizes', 'currency', 'regularPrice', 'salePrice', 'discountPercent',
-            'affiliateUrl', 'availability', 'primaryImage', 'imageCount',
+            'amazonProductUrl', 'affiliateUrl', 'videoUrl', 'priceVerifiedDate',
+            'availability', 'primaryImage', 'imageCount',
             'published', 'featured', 'newArrival', 'seoTitle', 'metaDescription', 'updatedAt'
           ]) ||
           incoming().diff(existing()).affectedKeys().hasOnly([

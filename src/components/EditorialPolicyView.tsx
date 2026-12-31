@@ -18,7 +18,7 @@ export const EditorialPolicyView: React.FC<EditorialPolicyViewProps> = ({ onNavi
         </h1>
         <div className="flex flex-wrap items-center gap-4 text-xs text-[#7A7266] pt-1">
           <span className="flex items-center gap-1 font-mono">
-            <Calendar className="w-3.5 h-3.5" /> Last Updated: October 2026
+            <Calendar className="w-3.5 h-3.5" /> Last Updated: December 31, 2026
           </span>
           <span>•</span>
           <span>Publisher &amp; Editor: <strong className="text-[#1C1C1C]">Hamza Siddique</strong></span>
@@ -51,7 +51,7 @@ export const EditorialPolicyView: React.FC<EditorialPolicyViewProps> = ({ onNavi
           </p>
           <div className="p-4 bg-[#FAF8F5] border border-[#E6E0D7] rounded-lg text-xs sm:text-sm text-[#4A453E] space-y-1">
             <p><strong>Primary Editorial Contact:</strong> Hamza Siddique, Editor &amp; Publisher</p>
-            <p><strong>Direct Inquiries:</strong> <a href="mailto:hsiddique0321@gmail.com" className="font-mono text-[#9E472A] underline">hsiddique0321@gmail.com</a> | <a href="mailto:editorial@elitefabrics.online" className="font-mono text-[#9E472A] underline">editorial@elitefabrics.online</a></p>
+            <p><strong>Direct Inquiries:</strong> <a href="mailto:editorial@elitefabrics.online" className="font-mono text-[#9E472A] underline">editorial@elitefabrics.online</a> | <a href="mailto:contact@elitefabrics.online" className="font-mono text-[#9E472A] underline">contact@elitefabrics.online</a></p>
           </div>
         </section>
 
@@ -158,8 +158,8 @@ export const EditorialPolicyView: React.FC<EditorialPolicyViewProps> = ({ onNavi
           </p>
           <div className="pt-2 text-xs font-mono space-y-1 text-[#1C1C1C]">
             <div>Publisher: Hamza Siddique</div>
-            <div>Direct Email: <a href="mailto:hsiddique0321@gmail.com" className="text-[#9E472A] underline">hsiddique0321@gmail.com</a></div>
             <div>Editorial Inquiries: <a href="mailto:editorial@elitefabrics.online" className="text-[#9E472A] underline">editorial@elitefabrics.online</a></div>
+            <div>General &amp; Store Contact: <a href="mailto:contact@elitefabrics.online" className="text-[#9E472A] underline">contact@elitefabrics.online</a></div>
           </div>
         </section>
       </div>

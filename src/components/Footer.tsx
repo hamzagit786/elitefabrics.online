@@ -11,21 +11,24 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   };
 
   return (
-    <footer className="bg-[#191919] text-[#E5E0D8] border-t border-[#33302B] mt-20 pt-14 pb-10 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-10">
+    <footer className="bg-[#0F1115] text-slate-200 border-t border-slate-800 mt-20">
+      <div className="h-[2px] w-full bg-[#1E3A5F]" aria-hidden="true">
+        <div className="h-full w-32 bg-[#C81E2B]" />
+      </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-10 space-y-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
           {/* Brand Summary */}
           <div className="lg:col-span-4 space-y-3">
-            <h3 className="text-2xl font-serif-heading font-bold text-white tracking-tight">
-              Elite Fabrics
+            <h3 className="text-2xl font-sans-display font-bold text-white tracking-[0.04em]">
+              ELITE <span className="text-[#E0313F]">FABRICS</span>
             </h3>
-            <p className="text-xs uppercase tracking-wider text-[#C2B8A9] font-medium">
+            <p className="text-xs uppercase tracking-[0.16em] text-slate-400 font-semibold">
               Fashion, Fabrics &amp; Outfits
             </p>
-            <p className="text-sm text-[#B8B0A4] leading-relaxed">
-              Curated apparel picks across Men&apos;s, Women&apos;s, and Children&apos;s departments alongside our independent textile encyclopedia, comparison guides, and free fabric calculators.
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Curated apparel picks across Women&apos;s, Men&apos;s, Children&apos;s, and Fabrics departments alongside our independent textile encyclopedia, comparison guides, and free fabric calculators.
             </p>
-            <p className="text-xs text-[#A8A196] leading-relaxed pt-1">
+            <p className="text-xs text-slate-400 leading-relaxed pt-1">
               As an Amazon Associate, Elite Fabrics earns from qualifying purchases.
             </p>
           </div>
@@ -33,36 +36,54 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           {/* Store Departments */}
           <div className="lg:col-span-2 space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
-              Shop Apparel
+              Shop
             </h4>
-            <ul className="space-y-2 text-sm text-[#CCC4B6]">
+            <ul className="space-y-2 text-sm text-slate-300">
               <li>
-                <a href="/" onClick={(e) => handleLink(e, 'home')} className="hover:text-white transition-colors">
-                  Store Home
+                <a href="/" onClick={(e) => handleLink(e, 'home')} className="hover:text-[#F87171] transition-colors">
+                  Marketplace Home
                 </a>
               </li>
               <li>
-                <a href="/men" onClick={(e) => handleLink(e, 'men')} className="hover:text-white transition-colors">
-                  Men&apos;s Outfits
+                <a href="/women" onClick={(e) => handleLink(e, 'women')} className="hover:text-[#F87171] transition-colors">
+                  Women
                 </a>
               </li>
               <li>
-                <a href="/women" onClick={(e) => handleLink(e, 'women')} className="hover:text-white transition-colors">
-                  Women&apos;s Fashion
+                <a href="/men" onClick={(e) => handleLink(e, 'men')} className="hover:text-[#F87171] transition-colors">
+                  Men
                 </a>
               </li>
               <li>
-                <a href="/children" onClick={(e) => handleLink(e, 'children')} className="hover:text-white transition-colors">
-                  Children&apos;s Apparel
+                <a href="/children" onClick={(e) => handleLink(e, 'children')} className="hover:text-[#F87171] transition-colors">
+                  Children
                 </a>
               </li>
               <li>
                 <a
-                  href="/affiliate-disclosure"
-                  onClick={(e) => handleLink(e, 'affiliate-disclosure')}
-                  className="hover:text-white transition-colors"
+                  href="/collections/fabrics"
+                  onClick={(e) => handleLink(e, 'collection', 'fabrics')}
+                  className="hover:text-[#F87171] transition-colors"
                 >
-                  Affiliate Disclosure
+                  Fabrics
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/collections/summer-outfits"
+                  onClick={(e) => handleLink(e, 'collection', 'summer-outfits')}
+                  className="hover:text-[#F87171] transition-colors"
+                >
+                  Summer Outfits
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/collections/winter-outfits"
+                  onClick={(e) => handleLink(e, 'collection', 'winter-outfits')}
+                  className="hover:text-[#F87171] transition-colors"
+                >
+                  Winter Outfits
                 </a>
               </li>
             </ul>
@@ -73,39 +94,49 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
               Fabric Guides &amp; Tools
             </h4>
-            <ul className="space-y-2 text-sm text-[#CCC4B6]">
+            <ul className="space-y-2 text-sm text-slate-300">
               <li>
                 <a
                   href="/fabric-guides"
                   onClick={(e) => handleLink(e, 'fabric-guides')}
-                  className="hover:text-white transition-colors"
+                  className="hover:text-[#F87171] transition-colors"
                 >
                   Fabric Guides Hub
                 </a>
               </li>
               <li>
-                <a href="/fabrics" onClick={(e) => handleLink(e, 'fabrics')} className="hover:text-white transition-colors">
+                <a href="/fabrics" onClick={(e) => handleLink(e, 'fabrics')} className="hover:text-[#F87171] transition-colors">
                   Fabric Library (38+ Types)
                 </a>
               </li>
               <li>
-                <a href="/comparisons" onClick={(e) => handleLink(e, 'comparisons')} className="hover:text-white transition-colors">
+                <a href="/comparisons" onClick={(e) => handleLink(e, 'comparisons')} className="hover:text-[#F87171] transition-colors">
                   Fabric Comparisons
                 </a>
               </li>
               <li>
-                <a href="/pakistani" onClick={(e) => handleLink(e, 'pakistani')} className="hover:text-white transition-colors">
+                <a href="/care" onClick={(e) => handleLink(e, 'care')} className="hover:text-[#F87171] transition-colors">
+                  Fabric Care
+                </a>
+              </li>
+              <li>
+                <a href="/glossary" onClick={(e) => handleLink(e, 'glossary')} className="hover:text-[#F87171] transition-colors">
+                  Textile Glossary
+                </a>
+              </li>
+              <li>
+                <a href="/pakistani" onClick={(e) => handleLink(e, 'pakistani')} className="hover:text-[#F87171] transition-colors">
                   Pakistani Fabrics Heritage
                 </a>
               </li>
               <li>
-                <a href="/tools" onClick={(e) => handleLink(e, 'tools')} className="hover:text-white transition-colors">
+                <a href="/tools" onClick={(e) => handleLink(e, 'tools')} className="hover:text-[#F87171] transition-colors">
                   GSM &amp; Yardage Calculators
                 </a>
               </li>
               <li>
-                <a href="/articles" onClick={(e) => handleLink(e, 'articles')} className="hover:text-white transition-colors">
-                  Textile Research Articles
+                <a href="/articles" onClick={(e) => handleLink(e, 'articles')} className="hover:text-[#F87171] transition-colors">
+                  Textile Knowledge Articles
                 </a>
               </li>
             </ul>
@@ -114,56 +145,56 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           {/* Information & Legal */}
           <div className="lg:col-span-3 space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
-              Company &amp; Policies
+              Information &amp; Policies
             </h4>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm text-[#CCC4B6]">
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm text-slate-300">
               <li>
-                <a href="/about" onClick={(e) => handleLink(e, 'about')} className="hover:text-white transition-colors">
-                  About Us
+                <a href="/about" onClick={(e) => handleLink(e, 'about')} className="hover:text-[#F87171] transition-colors">
+                  About
                 </a>
               </li>
               <li>
-                <a href="/contact" onClick={(e) => handleLink(e, 'contact')} className="hover:text-white transition-colors">
+                <a href="/contact" onClick={(e) => handleLink(e, 'contact')} className="hover:text-[#F87171] transition-colors">
                   Contact
                 </a>
               </li>
               <li>
-                <a href="/privacy-policy" onClick={(e) => handleLink(e, 'privacy-policy')} className="hover:text-white transition-colors">
+                <a href="/privacy-policy" onClick={(e) => handleLink(e, 'privacy-policy')} className="hover:text-[#F87171] transition-colors">
                   Privacy Policy
                 </a>
               </li>
               <li>
-                <a href="/terms" onClick={(e) => handleLink(e, 'terms')} className="hover:text-white transition-colors">
+                <a href="/affiliate-disclosure" onClick={(e) => handleLink(e, 'affiliate-disclosure')} className="hover:text-[#F87171] transition-colors">
+                  Affiliate Disclosure
+                </a>
+              </li>
+              <li>
+                <a href="/terms" onClick={(e) => handleLink(e, 'terms')} className="hover:text-[#F87171] transition-colors">
                   Terms
                 </a>
               </li>
               <li>
-                <a href="/editorial-policy" onClick={(e) => handleLink(e, 'editorial-policy')} className="hover:text-white transition-colors">
+                <a href="/editorial-policy" onClick={(e) => handleLink(e, 'editorial-policy')} className="hover:text-[#F87171] transition-colors">
                   Editorial Policy
                 </a>
               </li>
               <li>
-                <a href="/advertising-policy" onClick={(e) => handleLink(e, 'advertising-policy')} className="hover:text-white transition-colors">
+                <a href="/advertising-policy" onClick={(e) => handleLink(e, 'advertising-policy')} className="hover:text-[#F87171] transition-colors">
                   Ad Policy
                 </a>
               </li>
               <li>
-                <a href="/disclaimer" onClick={(e) => handleLink(e, 'disclaimer')} className="hover:text-white transition-colors">
+                <a href="/disclaimer" onClick={(e) => handleLink(e, 'disclaimer')} className="hover:text-[#F87171] transition-colors">
                   Disclaimer
                 </a>
               </li>
               <li>
-                <a href="/partnerships" onClick={(e) => handleLink(e, 'partnerships')} className="hover:text-white transition-colors">
-                  Partnerships
-                </a>
-              </li>
-              <li>
-                <a href="/cookie-policy" onClick={(e) => handleLink(e, 'cookie-policy')} className="hover:text-white transition-colors">
+                <a href="/cookie-policy" onClick={(e) => handleLink(e, 'cookie-policy')} className="hover:text-[#F87171] transition-colors">
                   Cookies
                 </a>
               </li>
               <li>
-                <a href="/sitemap" onClick={(e) => handleLink(e, 'sitemap')} className="hover:text-white transition-colors">
+                <a href="/sitemap" onClick={(e) => handleLink(e, 'sitemap')} className="hover:text-[#F87171] transition-colors">
                   Sitemap
                 </a>
               </li>
@@ -171,24 +202,24 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           </div>
         </div>
 
-        {/* Bottom Copyright Row */}
-        <div className="pt-6 border-t border-[#2A2723] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#8E867A]">
+        {/* Bottom Copyright Row (no public admin/seller login link) */}
+        <div className="pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
           <p>&copy; 2026 Elite Fabrics. All rights reserved.</p>
           <div className="flex items-center gap-4">
             <a
               href="/affiliate-disclosure"
               onClick={(e) => handleLink(e, 'affiliate-disclosure')}
-              className="hover:text-[#CCC4B6] transition-colors"
+              className="hover:text-white transition-colors"
             >
-              Amazon Affiliate Disclosure
+              Amazon Associates Disclosure
             </a>
             <span aria-hidden="true">·</span>
             <a
-              href="/admin"
-              onClick={(e) => handleLink(e, 'admin')}
-              className="hover:text-[#CCC4B6] transition-colors"
+              href="/privacy-policy"
+              onClick={(e) => handleLink(e, 'privacy-policy')}
+              className="hover:text-white transition-colors"
             >
-              Owner Portal
+              Privacy Policy
             </a>
           </div>
         </div>
