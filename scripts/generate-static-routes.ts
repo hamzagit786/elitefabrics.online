@@ -654,15 +654,15 @@ const routes: RouteDefinition[] = [
   },
   {
     route: 'contact',
-    title: 'Contact Us | Elite Fabrics – Questions & Inquiries',
-    description: 'Get in touch with the Elite Fabrics team for inquiries, corrections, or feedback.',
-    h1: 'Contact Our Editorial & Storefront Team',
+    title: 'Contact Us | Elite Fabrics – WhatsApp & Brand Promotions',
+    description: 'Contact Elite Fabrics directly on WhatsApp (03257833708) for brand promotions, fashion partnerships, product promotions, and inquiries.',
+    h1: 'Contact Elite Fabrics',
     canonicalUrl: `${baseUrl}/contact`,
     schema: [
       {
         '@type': 'ContactPage',
         name: 'Contact Us | Elite Fabrics',
-        description: 'Get in touch with the Elite Fabrics team for inquiries, corrections, or feedback.',
+        description: 'Contact Elite Fabrics directly on WhatsApp (03257833708) for brand promotions, collaborations, and inquiries.',
         url: `${baseUrl}/contact`,
         publisher: { '@type': 'Organization', name: 'Elite Fabrics', url: `${baseUrl}/` },
       },
@@ -675,7 +675,7 @@ const routes: RouteDefinition[] = [
       },
     ],
     contentSummary:
-      'Reach out to our textile researchers and storefront support with feedback, research inquiries, or factual corrections.',
+      'Contact for your brand promotion. For brand collaborations, product promotions, fashion partnerships and promotional inquiries, contact us directly on WhatsApp at 03257833708 (https://wa.me/923257833708).',
   },
   {
     route: 'editorial-policy',

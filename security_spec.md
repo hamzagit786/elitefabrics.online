@@ -7,7 +7,7 @@
 4. **Affiliate Link Safety:** `affiliateUrl` may only be `""` (unavailable) or an `https://` URL up to 1000 characters (`javascript:`, `data:`, `http:` are rejected).
 5. **Immutable Creator & Temporal Integrity:** `createdAt` and `ownerUid` must equal `request.time` and `request.auth.uid` on creation and remain immutable on update. `updatedAt` must always equal `request.time`.
 6. **Master Gate & Relational Sync:** Subcollection `/products/{productId}/images/{imageId}` requires the parent `/products/{productId}` document to exist (or be created atomically in the same batch via `existsAfter`), validates `incoming().productId == productId`, and bounds arrays/strings to prevent denial-of-wallet payload poisoning.
-7. **Marketplace Categories & Optional URLs:** `/categories/{categoryId}` allows public `get`/`list` of non-sensitive storefront category labels and restricts `create`/`update`/`delete` strictly to verified admins (`isAdmin()`). Optional product fields (`storeCategory`, `amazonProductUrl`, `videoUrl`, `priceVerifiedDate`) enforce slug/HTTPS/length validation; no client-side secrets or unauthorized scraping are permitted.
+7. **Marketplace Categories & Optional URLs:** `/categories/{categoryId}` allows public `get` and bounded public `list` (`request.query.limit != null && request.query.limit <= 100 || isBootstrappedAdmin()`) of non-sensitive storefront category labels and restricts `create`/`update`/`delete` strictly to verified admins (`isAdmin()`). Optional product fields (`storeCategory`, `amazonProductUrl`, `videoUrl`, `priceVerifiedDate`) enforce slug/HTTPS/length validation; no client-side secrets or unauthorized scraping are permitted.
 
 ## 2. Adversarial "Dirty Dozen" Payloads
 

@@ -1,232 +1,219 @@
-import React, { useState } from 'react';
-import { Mail, Clock, ShieldCheck, Send, CheckCircle2, MessageSquare } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Clock, ExternalLink, MessageCircle, Megaphone, ShieldCheck, Sparkles } from 'lucide-react';
 
 interface ContactViewProps {
   onNavigate: (view: string, idOrSlug?: string) => void;
 }
 
-export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    subject: 'General Question',
-    message: ''
-  });
-  const [submitted, setSubmitted] = useState(false);
+const WHATSAPP_NUMBER_DISPLAY = '03257833708';
+const WHATSAPP_URL = 'https://wa.me/923257833708';
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.name || !formData.email || !formData.message) return;
-    setSubmitted(true);
-  };
+export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
+  const [name, setName] = useState('');
+  const [topic, setTopic] = useState('Brand Promotion & Collaboration');
+  const [message, setMessage] = useState('');
+
+  const whatsappMessageUrl = useMemo(() => {
+    const parts = [
+      `Hello Elite Fabrics,`,
+      name.trim() ? `Name: ${name.trim()}` : '',
+      `Topic: ${topic}`,
+      message.trim() ? `\n${message.trim()}` : '',
+    ].filter(Boolean);
+    return `${WHATSAPP_URL}?text=${encodeURIComponent(parts.join('\n'))}`;
+  }, [name, topic, message]);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-12">
-      {/* Header */}
-      <div className="border-b border-[#E6E0D7] pb-6 space-y-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#FAF4EB] border border-[#EADBCA] text-[#9E472A] rounded-full text-xs font-semibold uppercase tracking-wider">
-            <Mail className="w-3.5 h-3.5" />
-            <span>Editorial &amp; Reader Inquiries</span>
-          </div>
-          <span className="text-xs text-[#7A7266] font-mono">
-            Last Updated: December 31, 2026 • By Elite Fabrics Editorial Desk
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-10">
+      {/* Page Header */}
+      <div className="border-b border-slate-200 pb-6 space-y-3">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+          <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[#C81E2B]">
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>Official WhatsApp Contact</span>
           </span>
+          <span aria-hidden="true">·</span>
+          <span>elitefabrics.online</span>
         </div>
-        <h1 className="text-3xl sm:text-4xl font-serif-heading font-bold text-[#1C1C1C]">
+        <h1 className="text-3xl sm:text-4xl font-serif-heading font-bold text-[#0F1115]">
           Contact Elite Fabrics
         </h1>
-        <p className="text-sm sm:text-base text-[#5E574D] leading-relaxed max-w-2xl">
-          Elite Fabrics combines a curated affiliate fashion and outfits storefront with an independent textile knowledge library. Reach out with questions about our clothing guides, fabric properties, textile tools, affiliate disclosures, or article corrections.
+        <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+          Connect directly with our team on WhatsApp for fashion storefront inquiries, textile guide questions, corrections, and promotional collaborations.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Contact Form (7 cols) */}
-        <div className="lg:col-span-7 bg-white border border-[#E6E0D7] rounded-xl p-6 sm:p-8 shadow-xs">
-          {submitted ? (
-            <div className="py-12 text-center space-y-4">
-              <div className="w-12 h-12 bg-[#EAF5EC] text-[#2E7D32] rounded-full flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <h2 className="text-xl font-serif-heading font-bold text-[#1C1C1C]">
-                Thank You For Your Message
-              </h2>
-              <p className="text-sm text-[#5E584E] max-w-md mx-auto leading-relaxed">
-                Please note this form prepares your inquiry locally in your browser rather than sending via an automated mail server. To ensure immediate delivery to our desk, click the email button below or message us on WhatsApp.
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <a
-                  href={`mailto:editorial@elitefabrics.online?subject=${encodeURIComponent(formData.subject)}&body=${encodeURIComponent(`Name: ${formData.name}\nEmail: ${formData.email}\n\n${formData.message}`)}`}
-                  className="px-4 py-2 bg-[#1C1C1C] hover:bg-[#333333] text-white rounded text-xs font-semibold transition-colors"
-                >
-                  Open in Email App
-                </a>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSubmitted(false);
-                    setFormData({ name: '', email: '', subject: 'General Question', message: '' });
-                  }}
-                  className="px-4 py-2 bg-[#FAF8F5] border border-[#DDD5C7] rounded text-xs font-semibold text-[#1C1C1C] hover:bg-[#F2EDE4] cursor-pointer"
-                >
-                  Reset Form
-                </button>
-              </div>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <h2 className="text-lg font-serif-heading font-bold text-[#1C1C1C] mb-2">
-                Send an Editorial Message
-              </h2>
-
-              <div>
-                <label htmlFor="contact-name" className="block text-xs font-bold uppercase tracking-wider text-[#3A352E] mb-1">
-                  Your Full Name *
-                </label>
-                <input
-                  id="contact-name"
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="e.g. Sarah Jenkins"
-                  className="w-full px-3.5 py-2.5 bg-[#FAF8F5] border border-[#D0C7BA] rounded-md text-sm text-[#1C1C1C] focus:bg-white focus:outline-none focus:border-[#1C1C1C]"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="contact-email" className="block text-xs font-bold uppercase tracking-wider text-[#3A352E] mb-1">
-                  Your Email Address *
-                </label>
-                <input
-                  id="contact-email"
-                  type="email"
-                  required
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  placeholder="e.g. sarah@example.com"
-                  className="w-full px-3.5 py-2.5 bg-[#FAF8F5] border border-[#D0C7BA] rounded-md text-sm text-[#1C1C1C] focus:bg-white focus:outline-none focus:border-[#1C1C1C]"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="contact-subject" className="block text-xs font-bold uppercase tracking-wider text-[#3A352E] mb-1">
-                  Topic of Inquiry
-                </label>
-                <select
-                  id="contact-subject"
-                  value={formData.subject}
-                  onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-[#FAF8F5] border border-[#D0C7BA] rounded-md text-sm text-[#1C1C1C] focus:bg-white focus:outline-none focus:border-[#1C1C1C]"
-                >
-                  <option value="General Question">General Question or Feedback</option>
-                  <option value="Factual Correction">Factual Correction on an Article</option>
-                  <option value="Tool Feedback">Calculator / Tool Suggestion</option>
-                  <option value="Academic Collaboration">Academic or Educational Inquiry</option>
-                  <option value="Privacy Concern">Privacy or Legal Concern</option>
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="contact-message" className="block text-xs font-bold uppercase tracking-wider text-[#3A352E] mb-1">
-                  Your Message *
-                </label>
-                <textarea
-                  id="contact-message"
-                  required
-                  rows={5}
-                  value={formData.message}
-                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                  placeholder="Please provide details about your inquiry, question, or article reference..."
-                  className="w-full px-3.5 py-2.5 bg-[#FAF8F5] border border-[#D0C7BA] rounded-md text-sm text-[#1C1C1C] focus:bg-white focus:outline-none focus:border-[#1C1C1C]"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-3 bg-[#1C1C1C] hover:bg-[#333333] text-white text-xs font-semibold uppercase tracking-wider rounded-md transition-colors flex items-center justify-center gap-2"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Submit Inquiry</span>
-              </button>
-            </form>
-          )}
+      {/* Brand Promotion Highlight Banner */}
+      <section className="bg-[#0F1115] text-white rounded-2xl p-6 sm:p-10 border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-sm">
+        <div className="space-y-3 max-w-2xl">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#F87171]">
+            <Megaphone className="w-4 h-4" />
+            <span>Brand Partnerships</span>
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-serif-heading font-bold text-white leading-tight">
+            Contact for your brand promotion
+          </h2>
+          <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+            For brand collaborations, product promotions, fashion partnerships and promotional inquiries, contact us directly on WhatsApp.
+          </p>
         </div>
 
-        {/* Contact Info & EEAT Details (5 cols) */}
+        <div className="shrink-0">
+          <a
+            href={WHATSAPP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full sm:w-auto min-h-[50px] px-6 py-3.5 bg-[#25D366] hover:bg-[#1EBE5D] text-[#052E16] text-sm font-bold rounded-lg inline-flex items-center justify-center gap-2.5 transition-colors shadow-sm whitespace-nowrap"
+          >
+            <MessageCircle className="w-5 h-5" />
+            <span>Contact Us on WhatsApp</span>
+            <ExternalLink className="w-4 h-4" />
+          </a>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* Left: Direct WhatsApp Details (5 cols) */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="bg-[#FAF8F5] border border-[#E6E0D7] rounded-xl p-6 space-y-4">
-            <span className="text-xs font-mono uppercase tracking-wider text-[#9E472A] font-bold block">
-              Official Contact Channels
-            </span>
-
-            <div className="space-y-3 text-xs sm:text-sm text-[#4A453E]">
-              <div className="flex items-start gap-3">
-                <Mail className="w-4 h-4 text-[#9E472A] shrink-0 mt-0.5" />
-                <div>
-                  <strong className="block text-[#1C1C1C]">Editorial Desk:</strong>
-                  <a href="mailto:editorial@elitefabrics.online" className="text-[#9E472A] hover:underline font-mono">
-                    editorial@elitefabrics.online
-                  </a>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Mail className="w-4 h-4 text-[#9E472A] shrink-0 mt-0.5" />
-                <div>
-                  <strong className="block text-[#1C1C1C]">Store &amp; Partnerships:</strong>
-                  <a href="mailto:contact@elitefabrics.online" className="text-[#9E472A] hover:underline font-mono">
-                    contact@elitefabrics.online
-                  </a>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <ShieldCheck className="w-4 h-4 text-[#9E472A] shrink-0 mt-0.5" />
-                <div>
-                  <strong className="block text-[#1C1C1C]">General &amp; Legal:</strong>
-                  <a href="mailto:contact@elitefabrics.online" className="text-[#9E472A] hover:underline font-mono">
-                    contact@elitefabrics.online
-                  </a>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Clock className="w-4 h-4 text-[#9E472A] shrink-0 mt-0.5" />
-                <div>
-                  <strong className="block text-[#1C1C1C]">Response Time:</strong>
-                  <span>Within 24 to 48 business hours (Monday – Friday)</span>
-                </div>
+          <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+            <div className="flex items-center gap-3">
+              <img
+                src="/images/elite-fabrics-logo.png"
+                alt="Elite Fabrics logo"
+                width={48}
+                height={48}
+                className="w-12 h-12 rounded-full object-contain shrink-0 border border-slate-200"
+              />
+              <div>
+                <h2 className="text-base font-serif-heading font-bold text-[#0F1115]">
+                  Official WhatsApp Desk
+                </h2>
+                <p className="text-xs text-slate-500">Fastest direct response</p>
               </div>
             </div>
-          </div>
 
-          {/* Quick Messaging */}
-          <div className="bg-white border border-[#E6E0D7] rounded-xl p-6 space-y-3">
-            <div className="flex items-center gap-2 text-[#1C1C1C] font-semibold text-sm">
-              <MessageSquare className="w-4 h-4 text-[#25D366]" />
-              <span>Direct Messaging Support</span>
+            <div className="p-4 bg-[#F8F9FB] border border-slate-200 rounded-lg space-y-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">
+                WhatsApp Number
+              </span>
+              <a
+                href={WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-2xl font-bold font-tabular text-[#0F1115] hover:text-[#16A34A] transition-colors inline-flex items-center gap-2"
+              >
+                {WHATSAPP_NUMBER_DISPLAY}
+              </a>
             </div>
-            <p className="text-xs text-[#5E574D] leading-relaxed">
-              For real-time questions, feedback on calculators, or rapid inquiries, reach our editorial desk via WhatsApp:
-            </p>
+
             <a
-              href="https://wa.me/923192229067"
+              href={WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center w-full py-2.5 bg-[#25D366] hover:bg-[#20BA5A] text-white text-xs font-semibold rounded transition-colors"
+              className="w-full min-h-[46px] px-5 py-3 bg-[#25D366] hover:bg-[#1EBE5D] text-[#052E16] text-sm font-bold rounded-lg inline-flex items-center justify-center gap-2 transition-colors"
             >
-              Chat on WhatsApp (+92 319 2229067)
+              <MessageCircle className="w-4 h-4" />
+              <span>Chat on WhatsApp ({WHATSAPP_NUMBER_DISPLAY})</span>
             </a>
+
+            <div className="flex items-start gap-2.5 text-xs text-slate-600 pt-1">
+              <Clock className="w-4 h-4 text-[#1E3A5F] shrink-0 mt-0.5" />
+              <span>
+                Available Monday – Saturday. Messages regarding brand promotions and article corrections are typically answered within 24 hours.
+              </span>
+            </div>
           </div>
 
-          {/* Storefront & Affiliate Notice */}
-          <div className="p-4 bg-[#FAF8F5] border border-[#E8E2D9] rounded-lg text-xs text-[#6B6355] leading-relaxed space-y-1">
-            <p className="font-semibold text-[#1C1C1C]">Affiliate Storefront &amp; Editorial Note</p>
+          <div className="p-5 bg-white border border-slate-200 rounded-xl text-xs text-slate-600 leading-relaxed space-y-2">
+            <div className="flex items-center gap-2 text-[#0F1115] font-semibold text-sm">
+              <ShieldCheck className="w-4 h-4 text-[#1E3A5F]" />
+              <span>Storefront &amp; Affiliate Notice</span>
+            </div>
             <p>
-              Elite Fabrics does not process on-site payments, hold retail inventory, or handle order shipping. Purchases initiated through &ldquo;Shop Now&rdquo; links are completed directly on Amazon.
+              Elite Fabrics showcases curated fashion and outfits alongside independent textile education guides. Orders placed through &ldquo;Shop Now&rdquo; links are fulfilled directly on Amazon.
             </p>
+            <button
+              type="button"
+              onClick={() => onNavigate('affiliate-disclosure')}
+              className="text-[#C81E2B] font-semibold hover:underline cursor-pointer"
+            >
+              Read Affiliate Disclosure →
+            </button>
+          </div>
+        </div>
+
+        {/* Right: Quick WhatsApp Message Builder (7 cols) */}
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-5">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#1E3A5F]">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Quick Inquiry</span>
+            </div>
+            <h2 className="text-xl font-serif-heading font-bold text-[#0F1115]">
+              Send a Direct WhatsApp Message
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600">
+              Prepare your inquiry below and open it directly in WhatsApp with one tap.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="wa-name" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Your Name or Brand Name
+              </label>
+              <input
+                id="wa-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Ayesha Khan / Studio Label"
+                className="w-full px-3.5 py-2.5 bg-[#F8F9FB] border border-slate-300 rounded-md text-sm text-[#0F1115] focus:bg-white focus:outline-none focus:border-[#0F1115]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="wa-topic" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Inquiry Type
+              </label>
+              <select
+                id="wa-topic"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#F8F9FB] border border-slate-300 rounded-md text-sm text-[#0F1115] focus:bg-white focus:outline-none focus:border-[#0F1115]"
+              >
+                <option value="Brand Promotion & Collaboration">Brand Promotion &amp; Collaboration</option>
+                <option value="Product Promotion">Product Promotion</option>
+                <option value="Fashion Partnership">Fashion Partnership</option>
+                <option value="General Question">General Question</option>
+                <option value="Article Correction">Fabric Guide Correction</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="wa-message" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Message
+              </label>
+              <textarea
+                id="wa-message"
+                rows={4}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="Share your brand details, promotion goals, or question..."
+                className="w-full px-3.5 py-2.5 bg-[#F8F9FB] border border-slate-300 rounded-md text-sm text-[#0F1115] focus:bg-white focus:outline-none focus:border-[#0F1115]"
+              />
+            </div>
+
+            <a
+              href={whatsappMessageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full min-h-[48px] px-5 py-3 bg-[#0F1115] hover:bg-[#1E3A5F] text-white text-sm font-bold rounded-md inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <MessageCircle className="w-4 h-4 text-[#25D366]" />
+              <span>Contact Us on WhatsApp</span>
+              <ExternalLink className="w-4 h-4 opacity-80" />
+            </a>
           </div>
         </div>
       </div>

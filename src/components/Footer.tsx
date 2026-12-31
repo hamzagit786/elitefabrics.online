@@ -1,4 +1,5 @@
 import React from 'react';
+import { MessageCircle } from 'lucide-react';
 
 interface FooterProps {
   onNavigate: (view: string, idOrSlug?: string) => void;
@@ -17,17 +18,47 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
       </div>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-10 space-y-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
-          {/* Brand Summary */}
-          <div className="lg:col-span-4 space-y-3">
-            <h3 className="text-2xl font-sans-display font-bold text-white tracking-[0.04em]">
-              ELITE <span className="text-[#E0313F]">FABRICS</span>
-            </h3>
-            <p className="text-xs uppercase tracking-[0.16em] text-slate-400 font-semibold">
-              Fashion, Fabrics &amp; Outfits
-            </p>
+          {/* Brand Summary & Direct WhatsApp Contact */}
+          <div className="lg:col-span-4 space-y-3.5">
+            <a
+              href="/"
+              onClick={(e) => handleLink(e, 'home')}
+              className="inline-flex items-center gap-3 group"
+              aria-label="Elite Fabrics home"
+            >
+              <img
+                src="/images/elite-fabrics-logo.png"
+                alt="Elite Fabrics logo"
+                width={48}
+                height={48}
+                className="w-12 h-12 rounded-full object-contain shrink-0 transition-transform duration-200 group-hover:scale-[1.03]"
+              />
+              <div className="leading-none">
+                <h3 className="text-xl sm:text-2xl font-sans-display font-bold text-white tracking-[0.04em]">
+                  ELITE <span className="text-[#E0313F]">FABRICS</span>
+                </h3>
+                <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400 font-semibold mt-1">
+                  Fashion, Fabrics &amp; Outfits
+                </p>
+              </div>
+            </a>
             <p className="text-sm text-slate-300 leading-relaxed">
               Curated apparel picks across Women&apos;s, Men&apos;s, Children&apos;s, and Fabrics departments alongside our independent textile encyclopedia, comparison guides, and free fabric calculators.
             </p>
+            <div className="pt-1 space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Contact &amp; Brand Promotion
+              </p>
+              <a
+                href="https://wa.me/923257833708"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] bg-[#25D366] hover:bg-[#1EBE5D] text-[#052E16] text-xs font-bold rounded-md transition-colors w-full sm:w-auto"
+              >
+                <MessageCircle className="w-4 h-4 shrink-0" />
+                <span>WhatsApp: 03257833708</span>
+              </a>
+            </div>
             <p className="text-xs text-slate-400 leading-relaxed pt-1">
               As an Amazon Associate, Elite Fabrics earns from qualifying purchases.
             </p>

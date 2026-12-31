@@ -100,7 +100,7 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Elite Fabrics home"
           >
             <img
-              src="/assets/aistudio/Elite_Fabrics_Luxury_Emblem_34270bff.png"
+              src="/images/elite-fabrics-logo.png"
               alt="Elite Fabrics logo"
               width={44}
               height={44}

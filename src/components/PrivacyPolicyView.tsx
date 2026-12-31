@@ -257,7 +257,7 @@ export const PrivacyPolicyView: React.FC<PolicyViewProps> = ({ onNavigate }) => 
             <p>Website: <a href="https://elitefabrics.online" className="text-[#9E472A]">https://elitefabrics.online/</a></p>
             <p>Privacy Email: <a href="mailto:contact@elitefabrics.online" className="text-[#9E472A] underline">contact@elitefabrics.online</a></p>
             <p>Editorial Desk: <a href="mailto:editorial@elitefabrics.online" className="text-[#9E472A] underline">editorial@elitefabrics.online</a></p>
-            <p>Direct Inquiries: <a href="https://wa.me/923192229067" target="_blank" rel="noopener noreferrer" className="text-[#9E472A] underline">WhatsApp Support Desk</a></p>
+            <p>Direct Inquiries: <a href="https://wa.me/923257833708" target="_blank" rel="noopener noreferrer" className="text-[#9E472A] underline">WhatsApp (03257833708)</a></p>
           </div>
         </section>
       </div>

@@ -195,7 +195,7 @@ service cloud.firestore {
     // Storefront category labels are non-sensitive public data; writes strictly admin-only.
     match /categories/{categoryId} {
       allow get: if isValidSlug(categoryId);
-      allow list: if resource.data.slug is string && resource.data.name is string;
+      allow list: if (request.query.limit != null && request.query.limit <= 100) || isBootstrappedAdmin();
 
       allow create: if isSignedIn() &&
         isValidSlug(categoryId) &&

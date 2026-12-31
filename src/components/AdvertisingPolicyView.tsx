@@ -125,7 +125,7 @@ export const AdvertisingPolicyView: React.FC<AdvertisingPolicyViewProps> = ({ on
             >
               Contact Page
             </button>{' '}
-            or WhatsApp us at <a href="https://wa.me/923192229067" target="_blank" rel="noopener noreferrer" className="font-mono text-[#1C1C1C] underline">03192229067</a>.
+            or WhatsApp us at <a href="https://wa.me/923257833708" target="_blank" rel="noopener noreferrer" className="font-mono text-[#1C1C1C] underline">03257833708</a>.
           </p>
         </section>
       </div>

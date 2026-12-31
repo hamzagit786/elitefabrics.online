@@ -505,8 +505,9 @@ export function subscribeCategories(
   onError?: (err: Error) => void
 ): Unsubscribe {
   const path = 'categories';
+  const q = query(collection(db, path), limit(100));
   return onSnapshot(
-    collection(db, path),
+    q,
     (snapshot) => {
       const items: StoreCategoryItem[] = snapshot.docs.map((d) => {
         const data = d.data();

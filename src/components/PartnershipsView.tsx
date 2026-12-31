@@ -274,14 +274,14 @@ export const PartnershipsView: React.FC<PartnershipsViewProps> = ({ onNavigate }
             or write to <span className="font-mono text-[#1C1C1C]">editorial@elitefabrics.online</span>.
           </div>
           <div>
-            • <strong>WhatsApp:</strong> Direct verified editorial desk at{' '}
+            • <strong>WhatsApp:</strong> Direct verified desk at{' '}
             <a 
-              href="https://wa.me/923192229067" 
+              href="https://wa.me/923257833708" 
               target="_blank" 
               rel="noopener noreferrer" 
               className="font-mono text-[#1C1C1C] underline hover:text-[#9E472A]"
             >
-              +92 319 2229067
+              03257833708
             </a>.
           </div>
           <div className="text-[11px] text-[#7A7266] pt-1">

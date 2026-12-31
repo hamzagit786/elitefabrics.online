@@ -173,6 +173,14 @@ function runSuite() {
   // 13. Marketplace category collection & separate Amazon/Affiliate URL guards
   assert.ok(rulesText.includes('match /categories/{categoryId}'), 'Rules must secure /categories');
   assert.ok(rulesText.includes('isValidCategory(incoming(), categoryId)'), 'Categories must validate schema');
+  assert.ok(
+    rulesText.includes('allow list: if (request.query.limit != null && request.query.limit <= 100) || isBootstrappedAdmin();'),
+    'Categories list rule must allow bounded public queries without unprovable static resource.data checks'
+  );
+  assert.ok(
+    !rulesText.includes('allow list: if resource.data.slug is string && resource.data.name is string;'),
+    'Categories list rule must not reject valid bounded queries'
+  );
   assert.ok(rulesText.includes('amazonProductUrl'), 'Rules must validate separate amazonProductUrl');
   assert.ok(rulesText.includes('storeCategory'), 'Rules must validate storeCategory');
 
