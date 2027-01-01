@@ -14,13 +14,14 @@ import {
   Shirt
 } from 'lucide-react';
 import { ARTICLES } from '../data/articles';
-import { ContentCategory } from '../types';
+import { Article } from '../types';
 
 interface BlogViewProps {
   onNavigate: (view: string, idOrSlug?: string) => void;
+  articles?: Article[];
 }
 
-export const BlogView: React.FC<BlogViewProps> = ({ onNavigate }) => {
+export const BlogView: React.FC<BlogViewProps> = ({ onNavigate, articles }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>(() => {
     if (typeof window === 'undefined') return '';
@@ -39,7 +40,8 @@ export const BlogView: React.FC<BlogViewProps> = ({ onNavigate }) => {
     'Fabric Care'
   ];
 
-  const sortedArticles = [...ARTICLES].sort(
+  const sourceArticles = articles && articles.length > 0 ? articles : ARTICLES;
+  const sortedArticles = [...sourceArticles].sort(
     (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
   );
 

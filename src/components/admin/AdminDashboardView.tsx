@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
+import { DocumentSnapshot } from 'firebase/firestore';
 import {
   AlertCircle,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -13,13 +15,17 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Globe,
   Image as ImageIcon,
   Layers,
+  LayoutDashboard,
   Link2,
   LogOut,
+  Menu,
   Package,
   Plus,
   Search,
+  Settings,
   Star,
   Trash2,
   Upload,
@@ -34,6 +40,33 @@ import {
   StoreCategoryItem,
 } from '../../types';
 import {
+  CmsArticle,
+  CmsPage,
+  GeneralSiteSettings,
+  HomepageSettings,
+  MediaAsset,
+  NavigationItem,
+} from '../../types/cms';
+import { DEFAULT_GENERAL_SETTINGS, DEFAULT_HOMEPAGE_SETTINGS } from '../../data/cmsDefaults';
+import {
+  fetchMediaLibraryPage,
+  MEDIA_PAGE_SIZE,
+  subscribeAdminCmsArticles,
+  subscribeAdminCmsPages,
+  subscribeAdminNavigation,
+  subscribeWebsiteSettings,
+} from '../../services/cmsService';
+import {
+  compressImageForFirestore,
+  formatByteSize,
+} from '../../utils/imageCompression';
+import { ArticlesManagerTab } from './cms/ArticlesManagerTab';
+import { PagesManagerTab } from './cms/PagesManagerTab';
+import { HomepageEditorTab } from './cms/HomepageEditorTab';
+import { SiteSettingsTab } from './cms/SiteSettingsTab';
+import { NavigationManagerTab } from './cms/NavigationManagerTab';
+import { MediaLibraryTab } from './cms/MediaLibraryTab';
+import {
   deleteProductWithImages,
   deleteStoreCategory,
   fetchProductImages,
@@ -47,7 +80,6 @@ import {
 import {
   calculateDiscountPercent,
   CATEGORY_LABELS,
-  compressImageFileToDataUri,
   CURRENCY_OPTIONS,
   formatCurrencyPrice,
   getStoreCategoryLabel,
@@ -63,7 +95,18 @@ interface AdminDashboardViewProps {
   onNavigate: (view: string, idOrSlug?: string) => void;
 }
 
-type SellerTab = 'editor' | 'products' | 'drafts' | 'categories';
+type SellerTab =
+  | 'overview'
+  | 'editor'
+  | 'products'
+  | 'drafts'
+  | 'categories'
+  | 'articles'
+  | 'pages'
+  | 'homepage'
+  | 'navigation'
+  | 'media'
+  | 'settings';
 
 interface ProductFormState {
   existingProductId?: string;
@@ -154,10 +197,20 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ onNaviga
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [authReady, setAuthReady] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<SellerTab>('products');
+  const [activeTab, setActiveTab] = useState<SellerTab>('overview');
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [customCategories, setCustomCategories] = useState<StoreCategoryItem[]>([]);
+  const [cmsArticles, setCmsArticles] = useState<CmsArticle[]>([]);
+  const [cmsPages, setCmsPages] = useState<CmsPage[]>([]);
+  const [siteGeneral, setSiteGeneral] = useState<GeneralSiteSettings>(DEFAULT_GENERAL_SETTINGS);
+  const [siteHomepage, setSiteHomepage] = useState<HomepageSettings>(DEFAULT_HOMEPAGE_SETTINGS);
+  const [navItems, setNavItems] = useState<NavigationItem[]>([]);
+  const [mediaItems, setMediaItems] = useState<MediaAsset[]>([]);
+  const [mediaCursor, setMediaCursor] = useState<DocumentSnapshot | null>(null);
+  const [mediaHasMore, setMediaHasMore] = useState(false);
+  const [loadingMedia, setLoadingMedia] = useState(false);
+  const [loadingMoreMedia, setLoadingMoreMedia] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterDepartment, setFilterDepartment] = useState<'all' | ProductCategory>('all');
@@ -221,12 +274,82 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ onNaviga
         // Built-in categories remain active
       }
     );
+    const unsubArticles = subscribeAdminCmsArticles(setCmsArticles, () => {});
+    const unsubPages = subscribeAdminCmsPages(setCmsPages, () => {});
+    const unsubSettings = subscribeWebsiteSettings(
+      (general, homepage) => {
+        setSiteGeneral(general);
+        setSiteHomepage(homepage);
+      },
+      () => {}
+    );
+    const unsubNav = subscribeAdminNavigation(setNavItems, () => {});
 
     return () => {
       unsubProducts();
       unsubCats();
+      unsubArticles();
+      unsubPages();
+      unsubSettings();
+      unsubNav();
     };
   }, [authReady, user]);
+
+  const loadInitialMedia = useCallback(async () => {
+    if (!authReady || !isVerifiedAdminUser(user)) return;
+    setLoadingMedia(true);
+    try {
+      const page = await fetchMediaLibraryPage({ pageSize: MEDIA_PAGE_SIZE });
+      setMediaItems(page.items);
+      setMediaCursor(page.lastDoc);
+      setMediaHasMore(page.hasMore);
+    } catch {
+      // Errors handled silently on initial boot; Media tab shows Refresh button
+    } finally {
+      setLoadingMedia(false);
+    }
+  }, [authReady, user]);
+
+  useEffect(() => {
+    loadInitialMedia();
+  }, [loadInitialMedia]);
+
+  const handleLoadMoreMedia = useCallback(async () => {
+    if (!mediaHasMore || !mediaCursor || loadingMoreMedia) return;
+    setLoadingMoreMedia(true);
+    try {
+      const page = await fetchMediaLibraryPage({
+        pageSize: MEDIA_PAGE_SIZE,
+        cursor: mediaCursor,
+      });
+      setMediaItems((prev) => {
+        const existingIds = new Set(prev.map((m) => m.id));
+        const next = page.items.filter((m) => !existingIds.has(m.id));
+        return [...prev, ...next];
+      });
+      setMediaCursor(page.lastDoc);
+      setMediaHasMore(page.hasMore);
+    } catch (err) {
+      setBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Failed to load more media assets.',
+      });
+    } finally {
+      setLoadingMoreMedia(false);
+    }
+  }, [mediaHasMore, mediaCursor, loadingMoreMedia]);
+
+  const handleMediaAdded = useCallback((asset: MediaAsset) => {
+    setMediaItems((prev) => [asset, ...prev.filter((m) => m.id !== asset.id)]);
+  }, []);
+
+  const handleMediaUpdated = useCallback((asset: MediaAsset) => {
+    setMediaItems((prev) => prev.map((m) => (m.id === asset.id ? asset : m)));
+  }, []);
+
+  const handleMediaDeleted = useCallback((id: string) => {
+    setMediaItems((prev) => prev.filter((m) => m.id !== id));
+  }, []);
 
   // Live preview computed pricing
   const previewSellingPrice = Number(form.sellingPrice) || 0;
@@ -371,11 +494,18 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ onNaviga
 
     try {
       const added: ProductGalleryDraft[] = [];
+      let totalOrig = 0;
+      let totalCompressed = 0;
+      const warnings: string[] = [];
+
       for (const file of validFiles.slice(0, remainingSlots)) {
-        const dataUri = await compressImageFileToDataUri(file);
+        const compressed = await compressImageForFirestore(file, 'products');
+        totalOrig += compressed.originalBytes;
+        totalCompressed += compressed.estimatedBinaryBytes;
+        if (compressed.warning) warnings.push(compressed.warning);
         added.push({
           sourceType: 'upload',
-          url: dataUri,
+          url: compressed.dataUri,
           alt: form.name.trim() || file.name.replace(/\.[^.]+$/, ''),
           isPrimary: false,
         });
@@ -387,6 +517,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ onNaviga
           [...prev.galleryImages, ...added].slice(0, MAX_IMAGES_PER_PRODUCT)
         ),
       }));
+
+      const savedPct = totalOrig > 0 ? Math.max(0, Math.round((1 - totalCompressed / totalOrig) * 100)) : 0;
+      const note = warnings.length > 0 ? ` Note: ${warnings[0]}` : '';
+      setBanner({
+        tone: 'success',
+        text: `Compressed ${added.length} product image${added.length === 1 ? '' : 's'} for Firestore: ${formatByteSize(totalOrig)} → ${formatByteSize(totalCompressed)} (saved ${savedPct}%).${note}`,
+      });
     } catch (err) {
       setBanner({
         tone: 'error',
@@ -733,59 +870,50 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ onNaviga
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
         {/* Dashboard Navigation */}
         <div className="bg-white border border-slate-200 rounded-xl p-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
+            {[
+              { key: 'overview' as SellerTab, label: 'Overview', icon: LayoutDashboard },
+              { key: 'products' as SellerTab, label: `Products (${products.length})`, icon: Package },
+              { key: 'drafts' as SellerTab, label: `Drafts (${draftProducts.length})`, icon: FileText },
+              { key: 'categories' as SellerTab, label: 'Categories', icon: Layers },
+              { key: 'articles' as SellerTab, label: `Articles (${cmsArticles.length})`, icon: BookOpen },
+              { key: 'pages' as SellerTab, label: `Pages (${cmsPages.length})`, icon: Globe },
+              { key: 'homepage' as SellerTab, label: 'Homepage', icon: LayoutDashboard },
+              { key: 'navigation' as SellerTab, label: 'Menus', icon: Menu },
+              { key: 'media' as SellerTab, label: `Media (${mediaItems.length})`, icon: ImageIcon },
+              { key: 'settings' as SellerTab, label: 'Site & SEO', icon: Settings },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`px-3 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-[#0F1115] text-white'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
             <button
               type="button"
               onClick={startNewProduct}
-              className={`px-4 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              className={`px-3 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'editor'
                   ? 'bg-[#C81E2B] text-white'
-                  : 'text-slate-700 hover:bg-slate-100'
+                  : 'bg-[#C81E2B]/10 text-[#C81E2B] hover:bg-[#C81E2B] hover:text-white'
               }`}
             >
-              <Plus className="w-4 h-4" />
-              <span>{form.existingProductId && activeTab === 'editor' ? 'Edit Product' : 'Add New Product'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('products')}
-              className={`px-4 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-2 transition-colors cursor-pointer ${
-                activeTab === 'products'
-                  ? 'bg-[#0F1115] text-white'
-                  : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <Package className="w-4 h-4" />
-              <span>View All Products ({products.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('drafts')}
-              className={`px-4 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-2 transition-colors cursor-pointer ${
-                activeTab === 'drafts'
-                  ? 'bg-[#1E3A5F] text-white'
-                  : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <FileText className="w-4 h-4" />
-              <span>Drafts ({draftProducts.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('categories')}
-              className={`px-4 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-2 transition-colors cursor-pointer ${
-                activeTab === 'categories'
-                  ? 'bg-[#0F1115] text-white'
-                  : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <Layers className="w-4 h-4" />
-              <span>Categories</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>{form.existingProductId && activeTab === 'editor' ? 'Edit Product' : 'Add Product'}</span>
             </button>
           </div>
-          <span className="hidden md:inline text-xs text-slate-500 px-2 font-tabular">
-            {publishedCount} published · {draftProducts.length} drafts
-          </span>
         </div>
 
         {/* Status Banner */}
@@ -1851,6 +1979,150 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ onNaviga
               </div>
             </div>
           </div>
+        )}
+
+        {/* TAB: CMS OVERVIEW */}
+        {activeTab === 'overview' && (
+          <div className="space-y-6">
+            <div className="bg-[#0F1115] text-white rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#F87171]">
+                  Hybrid CMS Control Center
+                </span>
+                <h1 className="text-2xl sm:text-3xl font-serif-heading font-bold">
+                  Elite Fabrics Admin Dashboard
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+                  Manage products, articles, pages, homepage banners, menus, media, footer, and SEO live in Firestore—no coding or GitHub deployment required.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('articles')}
+                className="px-5 py-3 bg-[#C81E2B] hover:bg-[#A61722] text-white text-xs font-bold uppercase tracking-wider rounded-md cursor-pointer whitespace-nowrap"
+              >
+                Manage Articles
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+              {[
+                { label: 'Products Live', value: publishedCount, sub: `${draftProducts.length} drafts`, tab: 'products' as SellerTab },
+                { label: 'CMS Articles', value: cmsArticles.filter((a) => a.published).length, sub: `${cmsArticles.filter((a) => !a.published).length} drafts`, tab: 'articles' as SellerTab },
+                { label: 'Custom Pages', value: cmsPages.filter((p) => p.published).length, sub: `${cmsPages.length} total`, tab: 'pages' as SellerTab },
+                { label: 'Categories', value: allCategories.length, sub: `${customCategories.length} custom`, tab: 'categories' as SellerTab },
+                { label: 'Media Assets', value: `${mediaItems.length}${mediaHasMore ? '+' : ''}`, sub: 'Firestore + URLs', tab: 'media' as SellerTab },
+              ].map((stat) => (
+                <button
+                  key={stat.label}
+                  type="button"
+                  onClick={() => setActiveTab(stat.tab)}
+                  className="bg-white border border-slate-200 hover:border-[#0F1115] rounded-xl p-5 text-left transition-colors cursor-pointer"
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{stat.label}</p>
+                  <p className="text-3xl font-bold text-[#0F1115] font-tabular mt-1">{stat.value}</p>
+                  <p className="text-xs text-slate-500 mt-1">{stat.sub}</p>
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[
+                { title: 'Edit Homepage Banners & Text', desc: 'Change hero headlines, images, collection cards, and section toggles live.', tab: 'homepage' as SellerTab },
+                { title: 'Write or Import Articles', desc: 'Publish rich-text guides immediately or import any of the 77 existing articles.', tab: 'articles' as SellerTab },
+                { title: 'Upload & Organize Media', desc: 'Manage article images, product photos, banners, and brand logos.', tab: 'media' as SellerTab },
+                { title: 'Customize Menus & Footer', desc: 'Reorder header/footer navigation links without editing code.', tab: 'navigation' as SellerTab },
+                { title: 'Site Logo, Contact & SEO', desc: 'Update logo, WhatsApp number, footer copy, and global meta defaults.', tab: 'settings' as SellerTab },
+                { title: 'Add Affiliate Product', desc: 'Manually add products, pricing, gallery images, and Amazon links.', action: startNewProduct },
+              ].map((card) => (
+                <button
+                  key={card.title}
+                  type="button"
+                  onClick={() => (card.action ? card.action() : setActiveTab(card.tab!))}
+                  className="bg-white border border-slate-200 hover:border-[#C81E2B] rounded-xl p-5 text-left space-y-1.5 transition-colors cursor-pointer"
+                >
+                  <h3 className="text-sm font-bold text-[#0F1115]">{card.title}</h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">{card.desc}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB: ARTICLES CMS */}
+        {activeTab === 'articles' && (
+          <ArticlesManagerTab
+            articles={cmsArticles}
+            mediaItems={mediaItems}
+            hasMoreMedia={mediaHasMore}
+            loadingMoreMedia={loadingMoreMedia}
+            onLoadMoreMedia={handleLoadMoreMedia}
+            onMediaAdded={handleMediaAdded}
+            onNotify={(tone, text) => setBanner({ tone, text })}
+          />
+        )}
+
+        {/* TAB: PAGES CMS */}
+        {activeTab === 'pages' && (
+          <PagesManagerTab
+            pages={cmsPages}
+            mediaItems={mediaItems}
+            hasMoreMedia={mediaHasMore}
+            loadingMoreMedia={loadingMoreMedia}
+            onLoadMoreMedia={handleLoadMoreMedia}
+            onMediaAdded={handleMediaAdded}
+            onNotify={(tone, text) => setBanner({ tone, text })}
+          />
+        )}
+
+        {/* TAB: HOMEPAGE EDITOR */}
+        {activeTab === 'homepage' && (
+          <HomepageEditorTab
+            homepage={siteHomepage}
+            mediaItems={mediaItems}
+            hasMoreMedia={mediaHasMore}
+            loadingMoreMedia={loadingMoreMedia}
+            onLoadMoreMedia={handleLoadMoreMedia}
+            onMediaAdded={handleMediaAdded}
+            onNotify={(tone, text) => setBanner({ tone, text })}
+          />
+        )}
+
+        {/* TAB: NAVIGATION MENUS */}
+        {activeTab === 'navigation' && (
+          <NavigationManagerTab
+            items={navItems}
+            onNotify={(tone, text) => setBanner({ tone, text })}
+          />
+        )}
+
+        {/* TAB: MEDIA LIBRARY */}
+        {activeTab === 'media' && (
+          <MediaLibraryTab
+            mediaItems={mediaItems}
+            hasMore={mediaHasMore}
+            loading={loadingMedia}
+            loadingMore={loadingMoreMedia}
+            onLoadMore={handleLoadMoreMedia}
+            onRefresh={loadInitialMedia}
+            onMediaAdded={handleMediaAdded}
+            onMediaUpdated={handleMediaUpdated}
+            onMediaDeleted={handleMediaDeleted}
+            onNotify={(tone, text) => setBanner({ tone, text })}
+          />
+        )}
+
+        {/* TAB: SITE & SEO SETTINGS */}
+        {activeTab === 'settings' && (
+          <SiteSettingsTab
+            settings={siteGeneral}
+            mediaItems={mediaItems}
+            hasMoreMedia={mediaHasMore}
+            loadingMoreMedia={loadingMoreMedia}
+            onLoadMoreMedia={handleLoadMoreMedia}
+            onMediaAdded={handleMediaAdded}
+            onNotify={(tone, text) => setBanner({ tone, text })}
+          />
         )}
       </main>
     </div>

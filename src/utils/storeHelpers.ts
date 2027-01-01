@@ -327,12 +327,12 @@ export async function compressImageFileToDataUri(
 }
 
 export async function createThumbnailFromSource(source: string): Promise<string> {
-  const MAX_THUMB_CHARS = 200000;
+  const MAX_THUMB_CHARS = 150000;
   if (!source) return '';
   if (source.startsWith('https://')) {
     return source.slice(0, MAX_THUMB_CHARS);
   }
-  if (source.length <= 160000) {
+  if (source.length <= 130000) {
     return source;
   }
 

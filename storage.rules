@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// Firebase Storage Security Rules for Elite Fabrics
+// Deploy in Firebase Console -> Storage -> Rules (or via Firebase CLI: firebase deploy --only storage)
+// Admin email matches the verified owner account configured in src/firebase.ts and firestore.rules.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'hsiddique0321@gmail.com';
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('^image/(jpeg|jpg|png|webp|avif|gif)$');
+    }
+
+    // Public read access for published storefront assets; admin-only writes
+    match /articles/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isVerifiedAdmin() && isValidImageUpload();
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /products/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isVerifiedAdmin() && isValidImageUpload();
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /banners/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isVerifiedAdmin() && isValidImageUpload();
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /branding/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isVerifiedAdmin() && isValidImageUpload();
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /general/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isVerifiedAdmin() && isValidImageUpload();
+      allow delete: if isVerifiedAdmin();
+    }
+
+    // Default deny catch-all
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

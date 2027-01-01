@@ -1,5 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { subscribeCategories, subscribePublishedProducts } from './services/productService';
+import {
+  subscribePublishedCmsArticles,
+  subscribePublishedCmsPages,
+  subscribePublicNavigation,
+  subscribeWebsiteSettings,
+} from './services/cmsService';
+import {
+  DEFAULT_GENERAL_SETTINGS,
+  DEFAULT_HOMEPAGE_SETTINGS,
+  mergeArticles,
+} from './data/cmsDefaults';
+import {
+  CmsArticle,
+  CmsPage,
+  GeneralSiteSettings,
+  HomepageSettings,
+  NavigationItem,
+} from './types/cms';
 import { Product, StoreCategoryItem } from './types';
 import { getStoreCategoryLabel, mergeStoreCategories } from './utils/storeHelpers';
 
@@ -44,6 +62,7 @@ import { PartnershipsView } from './components/PartnershipsView';
 import { SitemapView } from './components/SitemapView';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { NotFoundView } from './components/NotFoundView';
+import { CmsPageView } from './components/CmsPageView';
 
 // Tools Components
 import { ToolsLandingView } from './components/tools/ToolsLandingView';
@@ -162,6 +181,24 @@ export function resolveRouteState(pathname: string, hash: string): ResolvedRoute
     };
   }
 
+  // Dynamic CMS Custom Pages (/p/:slug, /pages/:slug, /page/:slug)
+  if (view === 'p' || view === 'pages' || view === 'page') {
+    if (slug) {
+      return {
+        view: 'page',
+        slug,
+        hadHash: hadHash || view !== 'p',
+        canonicalPath: `/p/${slug}`,
+      };
+    }
+    return {
+      view: '404',
+      slug: raw,
+      hadHash,
+      canonicalPath: `/${raw}`,
+    };
+  }
+
   // Restricted Seller Center Login & Dashboard (/admin/login & /admin)
   if (view === 'admin') {
     if (slug === 'login') {
@@ -225,10 +262,11 @@ export function resolveRouteState(pathname: string, hash: string): ResolvedRoute
           canonicalPath: `/tools/${toolMatch.slug}`,
         };
       }
+      // Allow dynamic Firestore CMS articles to resolve cleanly (App renders 404 if missing after load)
       return {
-        view: '404',
+        view: 'article',
         slug,
-        hadHash,
+        hadHash: hadHash || view === 'article',
         canonicalPath: `/articles/${slug}`,
       };
     }
@@ -467,6 +505,17 @@ export default function App() {
   const [customCategories, setCustomCategories] = useState<StoreCategoryItem[]>([]);
   const storeCategories = mergeStoreCategories(customCategories);
 
+  // Live CMS State (articles, pages, websiteSettings, navigation)
+  const [cmsArticles, setCmsArticles] = useState<CmsArticle[]>([]);
+  const [isLoadingCmsArticles, setIsLoadingCmsArticles] = useState<boolean>(true);
+  const [cmsPages, setCmsPages] = useState<CmsPage[]>([]);
+  const [isLoadingCmsPages, setIsLoadingCmsPages] = useState<boolean>(true);
+  const [siteSettings, setSiteSettings] = useState<GeneralSiteSettings>(DEFAULT_GENERAL_SETTINGS);
+  const [homepageSettings, setHomepageSettings] = useState<HomepageSettings>(DEFAULT_HOMEPAGE_SETTINGS);
+  const [navItems, setNavItems] = useState<NavigationItem[]>([]);
+
+  const mergedArticles = useMemo(() => mergeArticles(ARTICLES, cmsArticles), [cmsArticles]);
+
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSavedDrawerOpen, setIsSavedDrawerOpen] = useState(false);
   const [savedItems, setSavedItems] = useState<SavedItem[]>(() => {
@@ -478,9 +527,12 @@ export default function App() {
     }
   });
 
-  // Subscribe to Published Storefront Catalog & Store Categories (real-time Firestore updates)
+  // Subscribe to Published Storefront Catalog, Categories & CMS Collections (real-time Firestore updates)
   useEffect(() => {
     setIsLoadingProducts(true);
+    setIsLoadingCmsArticles(true);
+    setIsLoadingCmsPages(true);
+
     const unsubscribeCatalog = subscribePublishedProducts(
       (products) => {
         setPublishedProducts(products);
@@ -496,9 +548,47 @@ export default function App() {
         // Default categories remain active even if collection is empty
       }
     );
+    const unsubscribeArticles = subscribePublishedCmsArticles(
+      (items) => {
+        setCmsArticles(items);
+        setIsLoadingCmsArticles(false);
+      },
+      () => {
+        setIsLoadingCmsArticles(false);
+      }
+    );
+    const unsubscribePages = subscribePublishedCmsPages(
+      (items) => {
+        setCmsPages(items);
+        setIsLoadingCmsPages(false);
+      },
+      () => {
+        setIsLoadingCmsPages(false);
+      }
+    );
+    const unsubscribeSettings = subscribeWebsiteSettings(
+      (general, homepage) => {
+        setSiteSettings(general);
+        setHomepageSettings(homepage);
+      },
+      () => {
+        // Default brand/homepage settings remain active
+      }
+    );
+    const unsubscribeNav = subscribePublicNavigation(
+      (items) => setNavItems(items),
+      () => {
+        // Default header/footer navigation remains active
+      }
+    );
+
     return () => {
       unsubscribeCatalog();
       unsubscribeCategories();
+      unsubscribeArticles();
+      unsubscribePages();
+      unsubscribeSettings();
+      unsubscribeNav();
     };
   }, []);
 
@@ -534,7 +624,7 @@ export default function App() {
 
   // Update Document Meta Tags, Canonical Links, and Structured Data (JSON-LD)
   useEffect(() => {
-    const baseUrl = 'https://elitefabrics.online';
+    const baseUrl = (siteSettings.defaultCanonicalBase || 'https://elitefabrics.online').replace(/\/+$/, '');
 
     // Product detail route manages its own dynamic SEO once resolved
     if (currentView === 'product') {
@@ -550,17 +640,19 @@ export default function App() {
 
     if (currentView === 'home') {
       updateDocumentSEO({
-        title: 'Elite Fabrics | Fashion, Fabrics & Outfits',
+        title: siteSettings.defaultSeoTitle || 'Elite Fabrics | Fashion, Fabrics & Outfits',
         description:
+          siteSettings.defaultMetaDescription ||
           "Explore curated men's, women's, and children's fashion and outfits at Elite Fabrics, paired with our complete textile encyclopedia, fabric comparisons, and GSM calculators.",
         canonicalUrl: `${baseUrl}/`,
         schema: [
           {
             '@type': 'WebSite',
             '@id': `${baseUrl}/#website`,
-            name: 'Elite Fabrics',
+            name: `${siteSettings.brandName} ${siteSettings.brandHighlight}`.trim() || 'Elite Fabrics',
             url: `${baseUrl}/`,
             description:
+              siteSettings.defaultMetaDescription ||
               "Curated men's, women's, and children's fashion and outfits alongside an independent textile information encyclopedia, fabric comparisons, and GSM calculators.",
             publisher: { '@id': `${baseUrl}/#organization` },
             potentialAction: {
@@ -575,8 +667,9 @@ export default function App() {
             '@id': `${baseUrl}/#organization`,
             name: 'Elite Fabrics',
             url: `${baseUrl}/`,
-            logo: `${baseUrl}/icon-512x512.png`,
+            logo: siteSettings.logoUrl || `${baseUrl}/icon-512x512.png`,
             description:
+              siteSettings.footerSummary ||
               'Fashion, Fabrics & Outfits storefront and independent textile knowledge platform covering natural fibers, heritage weaves, and garment care.',
           },
           {
@@ -776,9 +869,10 @@ export default function App() {
         });
       }
     } else if (currentView === 'article' && currentSlug) {
-      const a = ARTICLES.find((item) => item.slug === currentSlug);
+      const a = mergedArticles.find((item) => item.slug === currentSlug);
+      const cmsMeta = cmsArticles.find((item) => item.slug === currentSlug);
       if (a) {
-        const pageUrl = `${baseUrl}/articles/${a.slug}`;
+        const pageUrl = cmsMeta?.canonicalUrl || `${baseUrl}/articles/${a.slug}`;
         const schemas: any[] = [
           {
             '@type': 'Article',
@@ -825,6 +919,30 @@ export default function App() {
           modifiedTime: a.updatedDate,
           authorName: a.author.name,
           schema: schemas,
+        });
+      } else if (!isLoadingCmsArticles) {
+        updateDocumentSEO({
+          title: 'Page Not Found (404) | Elite Fabrics',
+          description: 'The requested article could not be found on Elite Fabrics.',
+          canonicalUrl: `${baseUrl}/`,
+          noindex: true,
+        });
+      }
+    } else if (currentView === 'page' && currentSlug) {
+      const p = cmsPages.find((item) => item.slug === currentSlug);
+      if (p) {
+        updateDocumentSEO({
+          title: p.seoTitle || `${p.title} | Elite Fabrics`,
+          description: p.metaDescription || p.subtitle || `${p.title} on Elite Fabrics.`,
+          canonicalUrl: p.canonicalUrl || `${baseUrl}/p/${p.slug}`,
+          ogImage: p.heroImage || undefined,
+        });
+      } else if (!isLoadingCmsPages) {
+        updateDocumentSEO({
+          title: 'Page Not Found (404) | Elite Fabrics',
+          description: 'The requested page could not be found on Elite Fabrics.',
+          canonicalUrl: `${baseUrl}/`,
+          noindex: true,
         });
       }
     } else if (currentView === 'comparison' || currentView === 'comparisons') {
@@ -1192,7 +1310,18 @@ export default function App() {
         canonicalUrl: `${baseUrl}/`,
       });
     }
-  }, [currentView, currentSlug, publishedProducts, isLoadingProducts]);
+  }, [
+    currentView,
+    currentSlug,
+    publishedProducts,
+    isLoadingProducts,
+    mergedArticles,
+    cmsArticles,
+    isLoadingCmsArticles,
+    cmsPages,
+    isLoadingCmsPages,
+    siteSettings,
+  ]);
 
   // Global Keyboard Shortcut for Search (Cmd+K / Ctrl+K)
   useEffect(() => {
@@ -1214,6 +1343,8 @@ export default function App() {
       targetRoute = 'admin/login';
     } else if (view === 'collection') {
       targetRoute = 'collections';
+    } else if (view === 'page' || view === 'pages') {
+      targetRoute = 'p';
     }
 
     const internalView =
@@ -1259,13 +1390,16 @@ export default function App() {
     setSavedItems([]);
   };
 
-  // Resolve active textile objects
+  // Resolve active textile & CMS objects
   const selectedFabric = currentSlug
     ? FABRICS.find((f) => f.slug === currentSlug) || FABRICS[0]
     : FABRICS[0];
-  const selectedArticle = currentSlug
-    ? ARTICLES.find((a) => a.slug === currentSlug) || ARTICLES[0]
-    : ARTICLES[0];
+  const matchedArticle = currentSlug
+    ? mergedArticles.find((a) => a.slug === currentSlug)
+    : mergedArticles[0];
+  const activeCmsPage = currentSlug
+    ? cmsPages.find((p) => p.slug === currentSlug)
+    : undefined;
 
   const isSellerRoute = currentView === 'admin' || currentView === 'admin-login';
 
@@ -1279,6 +1413,8 @@ export default function App() {
           onOpenSearch={() => setIsSearchOpen(true)}
           savedCount={savedItems.length}
           onOpenSaved={() => setIsSavedDrawerOpen(true)}
+          siteSettings={siteSettings}
+          navItems={navItems}
         />
       )}
 
@@ -1290,6 +1426,7 @@ export default function App() {
             products={publishedProducts}
             loading={isLoadingProducts}
             storeCategories={storeCategories}
+            homepageSettings={homepageSettings}
             onNavigate={navigateTo}
           />
         )}
@@ -1362,12 +1499,33 @@ export default function App() {
         )}
 
         {currentView === 'article' && (
-          <ArticleView
-            article={selectedArticle}
-            onNavigate={navigateTo}
-            onSaveBookmark={handleToggleBookmark}
-            isSaved={savedItems.some((i) => i.id === selectedArticle.id)}
-          />
+          matchedArticle ? (
+            <ArticleView
+              article={matchedArticle}
+              allArticles={mergedArticles}
+              onNavigate={navigateTo}
+              onSaveBookmark={handleToggleBookmark}
+              isSaved={savedItems.some((i) => i.id === matchedArticle.id)}
+            />
+          ) : isLoadingCmsArticles ? (
+            <div className="max-w-4xl mx-auto px-4 py-20 text-center text-sm text-slate-500">
+              Loading article...
+            </div>
+          ) : (
+            <NotFoundView onNavigate={navigateTo} />
+          )
+        )}
+
+        {currentView === 'page' && (
+          activeCmsPage ? (
+            <CmsPageView page={activeCmsPage} onNavigate={navigateTo} />
+          ) : isLoadingCmsPages ? (
+            <div className="max-w-4xl mx-auto px-4 py-20 text-center text-sm text-slate-500">
+              Loading page...
+            </div>
+          ) : (
+            <NotFoundView onNavigate={navigateTo} />
+          )
         )}
 
         {(currentView === 'comparisons' || currentView === 'comparison') && (
@@ -1396,10 +1554,12 @@ export default function App() {
 
         {currentView === 'about' && <AboutView onNavigate={navigateTo} />}
 
-        {currentView === 'contact' && <ContactView onNavigate={navigateTo} />}
+        {currentView === 'contact' && (
+          <ContactView onNavigate={navigateTo} siteSettings={siteSettings} />
+        )}
 
         {(currentView === 'blog' || currentView === 'articles') && (
-          <BlogView onNavigate={navigateTo} />
+          <BlogView onNavigate={navigateTo} articles={mergedArticles} />
         )}
 
         {currentView === 'privacy-policy' && <PrivacyPolicyView onNavigate={navigateTo} />}
@@ -1466,7 +1626,14 @@ export default function App() {
       </main>
 
       {/* Unified Storefront Footer (hidden inside private Seller Center) */}
-      {!isSellerRoute && <Footer onNavigate={navigateTo} />}
+      {!isSellerRoute && (
+        <Footer
+          onNavigate={navigateTo}
+          siteSettings={siteSettings}
+          navItems={navItems}
+          footerPages={cmsPages}
+        />
+      )}
 
       {/* Cookie & Privacy Consent Banner (suppressed inside private /admin & /admin/login) */}
       {!isSellerRoute && <CookieConsentBanner onNavigate={navigateTo} />}
@@ -1478,6 +1645,7 @@ export default function App() {
           onClose={() => setIsSearchOpen(false)}
           onNavigate={navigateTo}
           products={publishedProducts}
+          articles={mergedArticles}
         />
       )}
 

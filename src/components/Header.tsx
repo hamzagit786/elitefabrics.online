@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Bookmark, Menu, X } from 'lucide-react';
+import { GeneralSiteSettings, NavigationItem } from '../types/cms';
+import { DEFAULT_GENERAL_SETTINGS } from '../data/cmsDefaults';
 
 interface HeaderProps {
   currentView: string;
@@ -7,6 +9,8 @@ interface HeaderProps {
   onOpenSearch: () => void;
   savedCount: number;
   onOpenSaved: () => void;
+  siteSettings?: GeneralSiteSettings;
+  navItems?: NavigationItem[];
 }
 
 const FABRIC_GUIDE_VIEWS = new Set([
@@ -37,18 +41,40 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSearch,
   savedCount,
   onOpenSaved,
+  siteSettings,
+  navItems,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const brand = siteSettings || DEFAULT_GENERAL_SETTINGS;
 
-  const navLinks = [
-    { label: 'Women', view: 'women', href: '/women' },
-    { label: 'Men', view: 'men', href: '/men' },
-    { label: 'Children', view: 'children', href: '/children' },
-    { label: 'Collections', view: 'collections-anchor', href: '/#fashion-collections' },
-    { label: 'Fabric Guides', view: 'fabric-guides', href: '/fabric-guides' },
-  ];
+  const customHeaderLinks = (navItems || []).filter((i) => i.location === 'header' && i.visible);
+  const navLinks =
+    customHeaderLinks.length > 0
+      ? customHeaderLinks.map((i) => ({
+          label: i.label,
+          view: i.view || i.href.replace(/^\//, '').split('/')[0] || 'home',
+          slug: i.slug || '',
+          href: i.href,
+          openInNewTab: i.openInNewTab,
+        }))
+      : [
+          { label: 'Women', view: 'women', slug: '', href: '/women', openInNewTab: false },
+          { label: 'Men', view: 'men', slug: '', href: '/men', openInNewTab: false },
+          { label: 'Children', view: 'children', slug: '', href: '/children', openInNewTab: false },
+          { label: 'Collections', view: 'collections-anchor', slug: '', href: '/#fashion-collections', openInNewTab: false },
+          { label: 'Fabric Guides', view: 'fabric-guides', slug: '', href: '/fabric-guides', openInNewTab: false },
+        ];
 
-  const handleNavClick = (view: string) => {
+  const handleNavClick = (view: string, slug?: string, href?: string, openInNewTab?: boolean) => {
+    if (openInNewTab && href && /^https?:\/\//i.test(href)) {
+      window.open(href, '_blank', 'noopener,noreferrer');
+      setMobileMenuOpen(false);
+      return;
+    }
+    if (href && /^https?:\/\//i.test(href) && !href.startsWith('https://elitefabrics.online')) {
+      window.location.href = href;
+      return;
+    }
     if (view === 'collections-anchor') {
       if (currentView !== 'home') {
         onNavigate('home');
@@ -58,8 +84,10 @@ export const Header: React.FC<HeaderProps> = ({
       } else {
         document.getElementById('fashion-collections')?.scrollIntoView({ behavior: 'smooth' });
       }
+    } else if (href && href.startsWith('/p/')) {
+      onNavigate('page', href.replace(/^\/p\//, '').split('/')[0]);
     } else {
-      onNavigate(view);
+      onNavigate(view, slug || undefined);
     }
     setMobileMenuOpen(false);
   };
@@ -80,9 +108,13 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="bg-[#0F1115] text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-8 flex items-center justify-center text-center">
           <p className="text-[11px] sm:text-xs font-medium tracking-[0.06em] text-slate-100 truncate">
-            Curated Everyday Apparel Grounded in Textile Craft
-            <span className="text-[#E0313F] mx-2" aria-hidden="true">·</span>
-            Direct Links to Amazon
+            {brand.announcementText}
+            {brand.announcementHighlight && (
+              <>
+                <span className="text-[#E0313F] mx-2" aria-hidden="true">·</span>
+                {brand.announcementHighlight}
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -100,18 +132,18 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Elite Fabrics home"
           >
             <img
-              src="/images/elite-fabrics-logo.png"
-              alt="Elite Fabrics logo"
+              src={brand.logoUrl || '/images/elite-fabrics-logo.png'}
+              alt={`${brand.brandName} ${brand.brandHighlight} logo`}
               width={44}
               height={44}
               className="h-10 w-10 sm:h-11 sm:w-11 rounded-full object-contain shrink-0 transition-transform duration-200 group-hover:scale-[1.03]"
             />
             <div className="flex flex-col leading-none">
               <span className="text-base sm:text-[19px] font-sans-display font-bold tracking-[0.04em] text-[#0F1115] group-hover:text-[#C81E2B] transition-colors whitespace-nowrap">
-                ELITE <span className="text-[#C81E2B]">FABRICS</span>
+                {brand.brandName} {brand.brandHighlight && <span className="text-[#C81E2B]">{brand.brandHighlight}</span>}
               </span>
               <span className="hidden sm:block text-[10px] font-medium uppercase tracking-[0.14em] text-[#1E3A5F] mt-0.5 whitespace-nowrap">
-                Fashion, Fabrics &amp; Outfits
+                {brand.subtitle}
               </span>
             </div>
           </a>
@@ -122,11 +154,11 @@ export const Header: React.FC<HeaderProps> = ({
               const active = isLinkActive(link.view);
               return (
                 <a
-                  key={link.view}
+                  key={`${link.view}-${link.label}`}
                   href={link.href}
                   onClick={(e) => {
                     e.preventDefault();
-                    handleNavClick(link.view);
+                    handleNavClick(link.view, link.slug, link.href, link.openInNewTab);
                   }}
                   className={`text-sm font-medium transition-colors whitespace-nowrap shrink-0 py-1.5 border-b-2 ${
                     active
@@ -193,11 +225,11 @@ export const Header: React.FC<HeaderProps> = ({
                 const active = isLinkActive(link.view);
                 return (
                   <a
-                    key={link.view}
+                    key={`${link.view}-${link.label}`}
                     href={link.href}
                     onClick={(e) => {
                       e.preventDefault();
-                      handleNavClick(link.view);
+                      handleNavClick(link.view, link.slug, link.href, link.openInNewTab);
                     }}
                     className={`px-3.5 py-2.5 min-h-[44px] flex items-center rounded-md text-sm font-medium transition-colors ${
                       active

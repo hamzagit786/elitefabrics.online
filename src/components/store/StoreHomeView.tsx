@@ -1,6 +1,8 @@
 import React from 'react';
 import { ArrowRight, BookOpen, Calculator, Layers, Scale, ShieldCheck, Sparkles } from 'lucide-react';
 import { Product, StoreCategoryItem } from '../../types';
+import { HomepageSettings } from '../../types/cms';
+import { DEFAULT_HOMEPAGE_SETTINGS } from '../../data/cmsDefaults';
 import { ProductCard } from './ProductCard';
 
 import heroMarketplaceImg from '../../assets/images/marketplace_hero_black_white_red_1798296719312.jpg';
@@ -16,6 +18,7 @@ interface StoreHomeViewProps {
   products: Product[];
   loading: boolean;
   storeCategories?: StoreCategoryItem[];
+  homepageSettings?: HomepageSettings;
   onNavigate: (view: string, idOrSlug?: string) => void;
 }
 
@@ -23,8 +26,10 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
   products,
   loading,
   storeCategories,
+  homepageSettings,
   onNavigate,
 }) => {
+  const hp = homepageSettings || DEFAULT_HOMEPAGE_SETTINGS;
   // Featured Products: prioritize explicitly flagged featured products, fallback to published items
   const flaggedFeatured = products.filter((p) => p.featured);
   const featuredProducts = (flaggedFeatured.length > 0 ? flaggedFeatured : products).slice(0, 8);
@@ -105,8 +110,8 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
       {/* 1. Editorial Hero Banner */}
       <section className="relative bg-[#0F1115] overflow-hidden">
         <img
-          src={heroMarketplaceImg}
-          alt="Tailored black blazer, crisp white shirt, and deep red scarf against a slate-blue backdrop"
+          src={hp.heroImageUrl || heroMarketplaceImg}
+          alt={hp.heroTitle}
           className="absolute inset-0 w-full h-full object-cover object-center opacity-70"
         />
         <div
@@ -116,13 +121,13 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-28 lg:py-32">
           <div className="max-w-2xl space-y-5">
             <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-[#F87171]">
-              ELITE FABRICS
+              {hp.heroEyebrow}
             </p>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-sans-display font-bold text-white tracking-tight leading-[1.06] text-balance">
-              Fashion, Fabrics &amp; Outfits
+              {hp.heroTitle}
             </h1>
             <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-xl">
-              Curated Everyday Apparel Grounded in Textile Craft.
+              {hp.heroSubtitle}
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-3">
               <button
@@ -130,7 +135,7 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
                 onClick={() => scrollToSection('shop-by-category')}
                 className="min-h-[48px] px-7 py-3 bg-[#C81E2B] hover:bg-[#A61722] text-white text-sm font-semibold uppercase tracking-wider rounded-md inline-flex items-center gap-2 transition-colors cursor-pointer"
               >
-                <span>Shop Now</span>
+                <span>{hp.heroPrimaryCtaText}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <a
@@ -139,7 +144,7 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
                 className="min-h-[48px] px-6 py-3 bg-white/10 hover:bg-white/20 text-white border border-white/30 text-sm font-semibold rounded-md inline-flex items-center gap-2 backdrop-blur-xs transition-colors"
               >
                 <BookOpen className="w-4 h-4" />
-                <span>Fabric Guides</span>
+                <span>{hp.heroSecondaryCtaText}</span>
               </a>
             </div>
           </div>
@@ -151,14 +156,14 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#C81E2B]">
-              Departments
+              {hp.categoriesEyebrow}
             </p>
             <h2 className="text-2xl sm:text-3xl font-serif-heading font-bold text-[#0F1115] mt-1">
-              Shop by Category
+              {hp.categoriesTitle}
             </h2>
           </div>
           <p className="text-sm text-slate-500">
-            Women&apos;s, Men&apos;s &amp; Children&apos;s Fashion
+            {hp.categoriesSubtitle}
           </p>
         </div>
 
@@ -206,10 +211,10 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1E3A5F]">
-              Curated Selection
+              {hp.featuredEyebrow}
             </p>
             <h2 className="text-2xl sm:text-3xl font-serif-heading font-bold text-[#0F1115] mt-1">
-              Featured Products
+              {hp.featuredTitle}
             </h2>
           </div>
           {products.length > 0 && (
@@ -270,7 +275,7 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
       </section>
 
       {/* 4. Latest Arrivals (shown when real published products exist) */}
-      {!loading && latestArrivals.length > 0 && (
+      {hp.showLatestArrivals && !loading && latestArrivals.length > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 pb-4">
             <div>
@@ -297,7 +302,7 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
       )}
 
       {/* 5. Popular Outfits (real published subset — no fake views or sales metrics) */}
-      {!loading && products.length >= 2 && popularOutfits.length > 0 && (
+      {hp.showPopularOutfits && !loading && products.length >= 2 && popularOutfits.length > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 pb-4">
             <div>
@@ -349,8 +354,8 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
             className="group relative aspect-[4/3] bg-[#0F1115] rounded-xl overflow-hidden block border border-slate-200"
           >
             <img
-              src={summerCollectionImg}
-              alt="Summer outfits featuring breathable white linen shirts and slate-blue cotton trousers"
+              src={hp.summerImageUrl || summerCollectionImg}
+              alt={hp.summerTitle}
               loading="lazy"
               className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
             />
@@ -360,10 +365,10 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
             />
             <div className="absolute bottom-5 left-5 right-5 space-y-1.5">
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-200">
-                Lightweight Weaves
+                {hp.summerSubtitle}
               </p>
               <h3 className="text-2xl font-serif-heading font-bold text-white">
-                Summer Outfits
+                {hp.summerTitle}
               </h3>
               <span className="inline-flex items-center gap-1.5 pt-1 text-xs font-bold uppercase tracking-wider text-white group-hover:text-[#F87171] transition-colors">
                 Explore Collection <ArrowRight className="w-3.5 h-3.5" />
@@ -377,8 +382,8 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
             className="group relative aspect-[4/3] bg-[#0F1115] rounded-xl overflow-hidden block border border-slate-200"
           >
             <img
-              src={winterCollectionImg}
-              alt="Winter outfits featuring a black wool overcoat, charcoal knit turtleneck, and crimson wool scarf"
+              src={hp.winterImageUrl || winterCollectionImg}
+              alt={hp.winterTitle}
               loading="lazy"
               className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
             />
@@ -388,10 +393,10 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
             />
             <div className="absolute bottom-5 left-5 right-5 space-y-1.5">
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#F87171]">
-                Warm Layers
+                {hp.winterSubtitle}
               </p>
               <h3 className="text-2xl font-serif-heading font-bold text-white">
-                Winter Outfits
+                {hp.winterTitle}
               </h3>
               <span className="inline-flex items-center gap-1.5 pt-1 text-xs font-bold uppercase tracking-wider text-white group-hover:text-[#F87171] transition-colors">
                 Explore Collection <ArrowRight className="w-3.5 h-3.5" />
@@ -405,8 +410,8 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
             className="group relative aspect-[4/3] bg-[#0F1115] rounded-xl overflow-hidden block border border-slate-200"
           >
             <img
-              src={catFabricsImg}
-              alt="Curated natural cotton, linen, and wool suiting fabrics"
+              src={hp.fabricsImageUrl || catFabricsImg}
+              alt={hp.fabricsTitle}
               loading="lazy"
               className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
             />
@@ -416,10 +421,10 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
             />
             <div className="absolute bottom-5 left-5 right-5 space-y-1.5">
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-200">
-                Yardage &amp; Suiting
+                {hp.fabricsSubtitle}
               </p>
               <h3 className="text-2xl font-serif-heading font-bold text-white">
-                Fabrics Collection
+                {hp.fabricsTitle}
               </h3>
               <span className="inline-flex items-center gap-1.5 pt-1 text-xs font-bold uppercase tracking-wider text-white group-hover:text-[#F87171] transition-colors">
                 Explore Collection <ArrowRight className="w-3.5 h-3.5" />
@@ -430,64 +435,68 @@ export const StoreHomeView: React.FC<StoreHomeViewProps> = ({
       </section>
 
       {/* 7. Fabric Guides Hub (All preserved educational textile resources) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-[#0F1115] text-white rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 border border-slate-800">
-          <div className="lg:col-span-5 relative min-h-[260px]">
-            <img
-              src={promoGuidesImg}
-              alt="Natural woven cotton, linen, and textile fabric swatches"
-              loading="lazy"
-              className="absolute inset-0 w-full h-full object-cover object-center"
-            />
-          </div>
-          <div className="lg:col-span-7 p-8 sm:p-10 lg:p-12 flex flex-col justify-center space-y-6">
-            <div className="space-y-2.5">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#F87171]">
-                Textile Knowledge Base
-              </p>
-              <h2 className="text-2xl sm:text-4xl font-serif-heading font-bold text-white leading-tight text-balance">
-                Fabric Guides &amp; Care Library
-              </h2>
-              <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
-                Our full independent textile archive remains free to explore—38+ fabric profiles, 77+ articles, comparisons, Pakistani heritage weaves, glossary definitions, and 12 calculators.
-              </p>
+      {hp.showGuidesHub && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="bg-[#0F1115] text-white rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 border border-slate-800">
+            <div className="lg:col-span-5 relative min-h-[260px]">
+              <img
+                src={hp.guidesImageUrl || promoGuidesImg}
+                alt="Natural woven cotton, linen, and textile fabric swatches"
+                loading="lazy"
+                className="absolute inset-0 w-full h-full object-cover object-center"
+              />
             </div>
+            <div className="lg:col-span-7 p-8 sm:p-10 lg:p-12 flex flex-col justify-center space-y-6">
+              <div className="space-y-2.5">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#F87171]">
+                  {hp.guidesEyebrow}
+                </p>
+                <h2 className="text-2xl sm:text-4xl font-serif-heading font-bold text-white leading-tight text-balance">
+                  {hp.guidesTitle}
+                </h2>
+                <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
+                  {hp.guidesDescription}
+                </p>
+              </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {guideLinks.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <a
-                    key={item.view}
-                    href={item.href}
-                    onClick={(e) => handleLink(e, item.view)}
-                    className="px-3.5 py-2.5 bg-white/5 hover:bg-[#1E3A5F] border border-white/15 hover:border-[#1E3A5F] rounded-lg text-xs font-semibold text-slate-100 inline-flex items-center gap-2 transition-colors"
-                  >
-                    <Icon className="w-3.5 h-3.5 text-[#F87171] shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </a>
-                );
-              })}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {guideLinks.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <a
+                      key={item.view}
+                      href={item.href}
+                      onClick={(e) => handleLink(e, item.view)}
+                      className="px-3.5 py-2.5 bg-white/5 hover:bg-[#1E3A5F] border border-white/15 hover:border-[#1E3A5F] rounded-lg text-xs font-semibold text-slate-100 inline-flex items-center gap-2 transition-colors"
+                    >
+                      <Icon className="w-3.5 h-3.5 text-[#F87171] shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </a>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* 8. Compact Affiliate Disclosure Strip */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <p>
-            <strong className="text-[#0F1115]">Affiliate Disclosure:</strong> As an Amazon Associate, Elite Fabrics earns from qualifying purchases. Prices and availability should always be confirmed on Amazon before ordering.
-          </p>
-          <a
-            href="/affiliate-disclosure"
-            onClick={(e) => handleLink(e, 'affiliate-disclosure')}
-            className="text-[#1E3A5F] hover:text-[#C81E2B] font-semibold underline whitespace-nowrap shrink-0"
-          >
-            Read Disclosure
-          </a>
-        </div>
-      </section>
+      {hp.showAffiliateStrip && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <p>
+              <strong className="text-[#0F1115]">Affiliate Disclosure:</strong> {hp.affiliateStripText}
+            </p>
+            <a
+              href="/affiliate-disclosure"
+              onClick={(e) => handleLink(e, 'affiliate-disclosure')}
+              className="text-[#1E3A5F] hover:text-[#C81E2B] font-semibold underline whitespace-nowrap shrink-0"
+            >
+              Read Disclosure
+            </a>
+          </div>
+        </section>
+      )}
     </div>
   );
 };

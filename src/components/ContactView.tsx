@@ -1,14 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { Clock, ExternalLink, MessageCircle, Megaphone, ShieldCheck, Sparkles } from 'lucide-react';
+import { GeneralSiteSettings } from '../types/cms';
+import { DEFAULT_GENERAL_SETTINGS } from '../data/cmsDefaults';
 
 interface ContactViewProps {
   onNavigate: (view: string, idOrSlug?: string) => void;
+  siteSettings?: GeneralSiteSettings;
 }
 
-const WHATSAPP_NUMBER_DISPLAY = '03257833708';
-const WHATSAPP_URL = 'https://wa.me/923257833708';
+export const ContactView: React.FC<ContactViewProps> = ({ onNavigate, siteSettings }) => {
+  const s = siteSettings || DEFAULT_GENERAL_SETTINGS;
+  const WHATSAPP_NUMBER_DISPLAY = s.contactWhatsApp || '03257833708';
+  const WHATSAPP_URL = s.contactWhatsAppUrl || 'https://wa.me/923257833708';
 
-export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
   const [name, setName] = useState('');
   const [topic, setTopic] = useState('Brand Promotion & Collaboration');
   const [message, setMessage] = useState('');
@@ -21,7 +25,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
       message.trim() ? `\n${message.trim()}` : '',
     ].filter(Boolean);
     return `${WHATSAPP_URL}?text=${encodeURIComponent(parts.join('\n'))}`;
-  }, [name, topic, message]);
+  }, [name, topic, message, WHATSAPP_URL]);
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-10">
@@ -51,10 +55,10 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
             <span>Brand Partnerships</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-serif-heading font-bold text-white leading-tight">
-            Contact for your brand promotion
+            {s.contactHeading}
           </h2>
           <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-            For brand collaborations, product promotions, fashion partnerships and promotional inquiries, contact us directly on WhatsApp.
+            {s.contactDescription}
           </p>
         </div>
 
@@ -78,7 +82,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
           <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
             <div className="flex items-center gap-3">
               <img
-                src="/images/elite-fabrics-logo.png"
+                src={s.logoUrl || '/images/elite-fabrics-logo.png'}
                 alt="Elite Fabrics logo"
                 width={48}
                 height={48}
@@ -119,7 +123,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
             <div className="flex items-start gap-2.5 text-xs text-slate-600 pt-1">
               <Clock className="w-4 h-4 text-[#1E3A5F] shrink-0 mt-0.5" />
               <span>
-                Available Monday – Saturday. Messages regarding brand promotions and article corrections are typically answered within 24 hours.
+                {s.contactHours}
               </span>
             </div>
           </div>

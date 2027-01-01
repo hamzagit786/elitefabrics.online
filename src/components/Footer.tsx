@@ -1,11 +1,25 @@
 import React from 'react';
 import { MessageCircle } from 'lucide-react';
+import { CmsPage, GeneralSiteSettings, NavigationItem } from '../types/cms';
+import { DEFAULT_GENERAL_SETTINGS } from '../data/cmsDefaults';
 
 interface FooterProps {
   onNavigate: (view: string, idOrSlug?: string) => void;
+  siteSettings?: GeneralSiteSettings;
+  navItems?: NavigationItem[];
+  footerPages?: CmsPage[];
 }
 
-export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
+export const Footer: React.FC<FooterProps> = ({
+  onNavigate,
+  siteSettings,
+  navItems,
+  footerPages,
+}) => {
+  const brand = siteSettings || DEFAULT_GENERAL_SETTINGS;
+  const customFooterInfo = (navItems || []).filter((i) => i.location === 'footer_info' && i.visible);
+  const dynamicPages = (footerPages || []).filter((p) => p.published && p.showInFooter);
+
   const handleLink = (e: React.MouseEvent, view: string, slug?: string) => {
     e.preventDefault();
     onNavigate(view, slug);
@@ -27,40 +41,40 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               aria-label="Elite Fabrics home"
             >
               <img
-                src="/images/elite-fabrics-logo.png"
-                alt="Elite Fabrics logo"
+                src={brand.logoUrl || '/images/elite-fabrics-logo.png'}
+                alt={`${brand.brandName} ${brand.brandHighlight} logo`}
                 width={48}
                 height={48}
                 className="w-12 h-12 rounded-full object-contain shrink-0 transition-transform duration-200 group-hover:scale-[1.03]"
               />
               <div className="leading-none">
                 <h3 className="text-xl sm:text-2xl font-sans-display font-bold text-white tracking-[0.04em]">
-                  ELITE <span className="text-[#E0313F]">FABRICS</span>
+                  {brand.brandName} {brand.brandHighlight && <span className="text-[#E0313F]">{brand.brandHighlight}</span>}
                 </h3>
                 <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400 font-semibold mt-1">
-                  Fashion, Fabrics &amp; Outfits
+                  {brand.subtitle}
                 </p>
               </div>
             </a>
             <p className="text-sm text-slate-300 leading-relaxed">
-              Curated apparel picks across Women&apos;s, Men&apos;s, Children&apos;s, and Fabrics departments alongside our independent textile encyclopedia, comparison guides, and free fabric calculators.
+              {brand.footerSummary}
             </p>
             <div className="pt-1 space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">
                 Contact &amp; Brand Promotion
               </p>
               <a
-                href="https://wa.me/923257833708"
+                href={brand.contactWhatsAppUrl || 'https://wa.me/923257833708'}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] bg-[#25D366] hover:bg-[#1EBE5D] text-[#052E16] text-xs font-bold rounded-md transition-colors w-full sm:w-auto"
               >
                 <MessageCircle className="w-4 h-4 shrink-0" />
-                <span>WhatsApp: 03257833708</span>
+                <span>WhatsApp: {brand.contactWhatsApp || '03257833708'}</span>
               </a>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed pt-1">
-              As an Amazon Associate, Elite Fabrics earns from qualifying purchases.
+              {brand.footerDisclaimer}
             </p>
           </div>
 
@@ -229,13 +243,44 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   Sitemap
                 </a>
               </li>
+              {customFooterInfo.length > 0 &&
+                customFooterInfo.map((link) => (
+                  <li key={link.id}>
+                    <a
+                      href={link.href}
+                      onClick={(e) => {
+                        if (link.href.startsWith('/p/')) {
+                          handleLink(e, 'page', link.href.replace(/^\/p\//, '').split('/')[0]);
+                        } else if (!/^https?:\/\//i.test(link.href)) {
+                          handleLink(e, link.view || link.href.replace(/^\//, ''), link.slug || undefined);
+                        }
+                      }}
+                      target={link.openInNewTab ? '_blank' : undefined}
+                      rel={link.openInNewTab ? 'noopener noreferrer' : undefined}
+                      className="hover:text-[#F87171] transition-colors"
+                    >
+                      {link.label}
+                    </a>
+                  </li>
+                ))}
+              {dynamicPages.map((pg) => (
+                <li key={pg.id}>
+                  <a
+                    href={`/p/${pg.slug}`}
+                    onClick={(e) => handleLink(e, 'page', pg.slug)}
+                    className="hover:text-[#F87171] transition-colors"
+                  >
+                    {pg.title}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
 
         {/* Bottom Copyright Row (no public admin/seller login link) */}
         <div className="pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-          <p>&copy; 2026 Elite Fabrics. All rights reserved.</p>
+          <p>{brand.copyrightText}</p>
           <div className="flex items-center gap-4">
             <a
               href="/affiliate-disclosure"

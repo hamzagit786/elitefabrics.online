@@ -25,9 +25,11 @@ import { Article } from '../types';
 import { ARTICLES } from '../data/articles';
 import { FABRICS } from '../data/fabrics';
 import { FABRIC_COMPARISONS } from '../data/comparisons';
+import { sanitizeRichHtml } from '../utils/htmlSanitizer';
 
 interface ArticleViewProps {
   article: Article;
+  allArticles?: Article[];
   onNavigate: (view: string, idOrSlug?: string) => void;
   onSaveBookmark: (item: { id: string; title: string; type: 'fabric' | 'article'; slug: string }) => void;
   isSaved: boolean;
@@ -35,6 +37,7 @@ interface ArticleViewProps {
 
 export const ArticleView: React.FC<ArticleViewProps> = ({
   article,
+  allArticles,
   onNavigate,
   onSaveBookmark,
   isSaved,
@@ -82,8 +85,9 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
     setOpenFaqIndex(openFaqIndex === idx ? null : idx);
   };
 
-  // Find 3 related articles
-  const relatedArticles = ARTICLES.filter(
+  // Find 3 related articles across merged CMS + static archive
+  const articlePool = allArticles && allArticles.length > 0 ? allArticles : ARTICLES;
+  const relatedArticles = articlePool.filter(
     a => a.id !== article.id && (article.relatedSlugs?.includes(a.slug) || a.category === article.category)
   ).slice(0, 3);
 
@@ -326,7 +330,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
         <article className={`${article.tableOfContents ? 'lg:col-span-8' : 'lg:col-span-12'} order-1 lg:order-2 space-y-8 max-w-prose`}>
           <div 
             onClick={handleContentClick}
-            dangerouslySetInnerHTML={{ __html: article.contentHtml }}
+            dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(article.contentHtml) }}
             className="space-y-6 text-[#2B2723] text-base sm:text-[17px] leading-[1.8] font-normal"
           />
 

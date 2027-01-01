@@ -5,7 +5,7 @@ import { ARTICLES } from '../data/articles';
 import { FABRIC_COMPARISONS } from '../data/comparisons';
 import { GLOSSARY_TERMS } from '../data/glossary';
 import { FABRIC_TOOLS } from '../data/tools';
-import { Product } from '../types';
+import { Article, Product } from '../types';
 import { CATEGORY_LABELS, calculateDiscountPercent, formatCurrencyPrice } from '../utils/storeHelpers';
 
 interface SearchModalProps {
@@ -13,6 +13,7 @@ interface SearchModalProps {
   onClose: () => void;
   onNavigate: (view: string, idOrSlug?: string) => void;
   products?: Product[];
+  articles?: Article[];
 }
 
 type SearchFilterCategory = 'All' | 'Products' | 'Tools' | 'Articles' | 'Fabrics' | 'Comparisons' | 'Glossary';
@@ -22,6 +23,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   onClose,
   onNavigate,
   products = [],
+  articles,
 }) => {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<SearchFilterCategory>('All');
@@ -72,8 +74,9 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       ).slice(0, 6)
     : [];
 
+  const articleSource = articles && articles.length > 0 ? articles : ARTICLES;
   const matchedArticles = q
-    ? ARTICLES.filter(
+    ? articleSource.filter(
         (a) =>
           a.title.toLowerCase().includes(q) ||
           a.tags.some((t) => t.toLowerCase().includes(q)) ||

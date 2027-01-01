@@ -14,7 +14,7 @@ import firebaseConfig from '../firebase-applet-config.json';
 
 export const ADMIN_EMAIL = 'hsiddique0321@gmail.com';
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
