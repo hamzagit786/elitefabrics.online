@@ -50,7 +50,7 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSiteSettings = {
   footerSummary:
     "Curated apparel picks across Women's, Men's, Children's, and Fabrics departments alongside our independent textile encyclopedia, comparison guides, and free fabric calculators.",
   footerDisclaimer: 'As an Amazon Associate, Elite Fabrics earns from qualifying purchases.',
-  copyrightText: '© 2026 Elite Fabrics. All rights reserved.',
+  copyrightText: `© ${new Date().getFullYear()} Elite Fabrics. All rights reserved.`,
 };
 
 export const DEFAULT_HOMEPAGE_SETTINGS: HomepageSettings = {

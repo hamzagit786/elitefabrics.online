@@ -84,410 +84,9 @@ import { FABRICS } from './data/fabrics';
 import { ARTICLES } from './data/articles';
 import { FABRIC_COMPARISONS } from './data/comparisons';
 import { updateDocumentSEO } from './utils/seo';
+import { resolveRouteState } from './utils/routing';
+export { resolveRouteState };
 
-interface ResolvedRoute {
-  view: string;
-  slug: string;
-  hadHash: boolean;
-  canonicalPath: string;
-}
-
-export function resolveRouteState(pathname: string, hash: string): ResolvedRoute {
-  let hadHash = false;
-  let raw = hash.replace(/^#\/?/, '');
-  if (raw) {
-    hadHash = true;
-  } else if (pathname && pathname !== '/') {
-    raw = pathname.replace(/^\//, '').replace(/\/+$/, '');
-  }
-
-  if (!raw || raw === 'home') {
-    return { view: 'home', slug: '', hadHash: hadHash || raw === 'home', canonicalPath: '/' };
-  }
-
-  const parts = raw.split('/');
-  const view = parts[0];
-  const slug = parts[1] || '';
-
-  // Storefront Category Departments (/men, /women, /children)
-  if (view === 'men' || view === 'women' || view === 'children') {
-    if (slug) {
-      return { view: '404', slug: raw, hadHash, canonicalPath: `/${raw}` };
-    }
-    return {
-      view,
-      slug: '',
-      hadHash,
-      canonicalPath: `/${view}`,
-    };
-  }
-
-  // Individual Storefront Product Detail (/product/:slug)
-  if (view === 'product') {
-    if (slug) {
-      return {
-        view: 'product',
-        slug,
-        hadHash,
-        canonicalPath: `/product/${slug}`,
-      };
-    }
-    return {
-      view: '404',
-      slug: raw,
-      hadHash,
-      canonicalPath: '/product',
-    };
-  }
-
-  // Storefront Collection / Category pages (/collections/:slug)
-  if (view === 'collections' || view === 'collection') {
-    if (slug) {
-      return {
-        view: 'collection',
-        slug,
-        hadHash: hadHash || view === 'collection',
-        canonicalPath: `/collections/${slug}`,
-      };
-    }
-    return {
-      view: 'collection',
-      slug: 'summer-outfits',
-      hadHash: true,
-      canonicalPath: '/collections/summer-outfits',
-    };
-  }
-
-  // Preserved Textile Hub Showcase (/fabric-guides)
-  if (view === 'fabric-guides') {
-    if (slug) {
-      return { view: '404', slug: raw, hadHash, canonicalPath: `/${raw}` };
-    }
-    return {
-      view: 'fabric-guides',
-      slug: '',
-      hadHash,
-      canonicalPath: '/fabric-guides',
-    };
-  }
-
-  // Affiliate & Amazon Associates Disclosure
-  if (view === 'affiliate-disclosure') {
-    return {
-      view: 'affiliate-disclosure',
-      slug: '',
-      hadHash,
-      canonicalPath: '/affiliate-disclosure',
-    };
-  }
-
-  // Dynamic CMS Custom Pages (/p/:slug, /pages/:slug, /page/:slug)
-  if (view === 'p' || view === 'pages' || view === 'page') {
-    if (slug) {
-      return {
-        view: 'page',
-        slug,
-        hadHash: hadHash || view !== 'p',
-        canonicalPath: `/p/${slug}`,
-      };
-    }
-    return {
-      view: '404',
-      slug: raw,
-      hadHash,
-      canonicalPath: `/${raw}`,
-    };
-  }
-
-  // Restricted Seller Center Login & Dashboard (/admin/login & /admin)
-  if (view === 'admin') {
-    if (slug === 'login') {
-      return {
-        view: 'admin-login',
-        slug: '',
-        hadHash,
-        canonicalPath: '/admin/login',
-      };
-    }
-    return {
-      view: 'admin',
-      slug: '',
-      hadHash,
-      canonicalPath: '/admin',
-    };
-  }
-
-  // Handle article routes: /articles or /articles/slug or /article/slug
-  if (view === 'articles' || view === 'article') {
-    if (slug) {
-      const articleMatch = ARTICLES.find((a) => a.slug === slug);
-      if (articleMatch) {
-        return {
-          view: 'article',
-          slug,
-          hadHash: hadHash || view === 'article',
-          canonicalPath: `/articles/${slug}`,
-        };
-      }
-      // Cross-category fallback: check comparisons (e.g. /articles/cotton-vs-polyester)
-      const reversedSlug = slug.includes('-vs-') ? slug.split('-vs-').reverse().join('-vs-') : '';
-      const compMatch = FABRIC_COMPARISONS.find(
-        (c) => c.slug === slug || (reversedSlug && c.slug === reversedSlug)
-      );
-      if (compMatch) {
-        return {
-          view: 'comparison',
-          slug: compMatch.slug,
-          hadHash: true,
-          canonicalPath: `/comparison/${compMatch.slug}`,
-        };
-      }
-      // Cross-category fallback: check fabrics
-      const fabricMatch = FABRICS.find((f) => f.slug === slug);
-      if (fabricMatch) {
-        return {
-          view: 'fabric',
-          slug: fabricMatch.slug,
-          hadHash: true,
-          canonicalPath: `/fabric/${fabricMatch.slug}`,
-        };
-      }
-      // Cross-category fallback: check tools
-      const toolMatch = FABRIC_TOOLS.find((t) => t.slug === slug);
-      if (toolMatch) {
-        return {
-          view: 'tools',
-          slug: toolMatch.slug,
-          hadHash: true,
-          canonicalPath: `/tools/${toolMatch.slug}`,
-        };
-      }
-      // Allow dynamic Firestore CMS articles to resolve cleanly (App renders 404 if missing after load)
-      return {
-        view: 'article',
-        slug,
-        hadHash: hadHash || view === 'article',
-        canonicalPath: `/articles/${slug}`,
-      };
-    }
-    return {
-      view: 'blog',
-      slug: '',
-      hadHash: hadHash || view === 'article',
-      canonicalPath: '/articles',
-    };
-  }
-
-  // Fabric detail routes: /fabric/slug or /fabric-types/slug or /fabrics/slug
-  if (view === 'fabric' || view === 'fabric-types' || view === 'fabrics') {
-    const normalizedSlug = slug === 'banarasi' ? 'banarsi' : slug;
-    if (normalizedSlug) {
-      const fabricMatch = FABRICS.find((f) => f.slug === normalizedSlug);
-      if (fabricMatch) {
-        return {
-          view: 'fabric',
-          slug: fabricMatch.slug,
-          hadHash: hadHash || view !== 'fabric' || slug !== fabricMatch.slug,
-          canonicalPath: `/fabric/${fabricMatch.slug}`,
-        };
-      }
-      // Cross-category fallback: check articles
-      const articleMatch = ARTICLES.find((a) => a.slug === normalizedSlug);
-      if (articleMatch) {
-        return {
-          view: 'article',
-          slug: articleMatch.slug,
-          hadHash: true,
-          canonicalPath: `/articles/${articleMatch.slug}`,
-        };
-      }
-      return {
-        view: '404',
-        slug,
-        hadHash,
-        canonicalPath: `/fabric/${slug}`,
-      };
-    }
-    return {
-      view: 'fabrics',
-      slug: '',
-      hadHash: hadHash || view !== 'fabrics',
-      canonicalPath: '/fabrics',
-    };
-  }
-
-  // Comparison detail routes: /comparison/slug or /comparisons/slug
-  if (view === 'comparison' || view === 'comparisons') {
-    if (slug) {
-      const reversedSlug = slug.includes('-vs-') ? slug.split('-vs-').reverse().join('-vs-') : '';
-      const compMatch = FABRIC_COMPARISONS.find(
-        (c) => c.slug === slug || (reversedSlug && c.slug === reversedSlug)
-      );
-      if (compMatch) {
-        return {
-          view: 'comparison',
-          slug: compMatch.slug,
-          hadHash: hadHash || view !== 'comparison' || slug !== compMatch.slug,
-          canonicalPath: `/comparison/${compMatch.slug}`,
-        };
-      }
-      // Cross-category fallback: check articles
-      const articleMatch = ARTICLES.find((a) => a.slug === slug);
-      if (articleMatch) {
-        return {
-          view: 'article',
-          slug: articleMatch.slug,
-          hadHash: true,
-          canonicalPath: `/articles/${articleMatch.slug}`,
-        };
-      }
-      return {
-        view: '404',
-        slug,
-        hadHash,
-        canonicalPath: `/comparison/${slug}`,
-      };
-    }
-    return {
-      view: 'comparisons',
-      slug: '',
-      hadHash: hadHash || view !== 'comparisons',
-      canonicalPath: '/comparisons',
-    };
-  }
-
-  // Tools detail routes: /tools/slug or /tool/slug or /tools
-  if (view === 'tools' || view === 'tool') {
-    if (slug) {
-      const normalizedSlug = slug === 'gsm-calculator' ? 'fabric-gsm-calculator' : slug;
-      const toolMatch = FABRIC_TOOLS.find((t) => t.slug === normalizedSlug);
-      if (toolMatch) {
-        return {
-          view: 'tools',
-          slug: toolMatch.slug,
-          hadHash: hadHash || view === 'tool' || slug !== toolMatch.slug,
-          canonicalPath: `/tools/${toolMatch.slug}`,
-        };
-      }
-      // Cross-category fallback: check articles
-      const articleMatch = ARTICLES.find((a) => a.slug === slug);
-      if (articleMatch) {
-        return {
-          view: 'article',
-          slug: articleMatch.slug,
-          hadHash: true,
-          canonicalPath: `/articles/${articleMatch.slug}`,
-        };
-      }
-      return {
-        view: '404',
-        slug,
-        hadHash,
-        canonicalPath: `/tools/${slug}`,
-      };
-    }
-    return {
-      view: 'tools',
-      slug: '',
-      hadHash: hadHash || view === 'tool',
-      canonicalPath: '/tools',
-    };
-  }
-
-  // Guide aliases
-  if (view === 'guide' || view === 'guides') {
-    if (slug) {
-      const isArticle = ARTICLES.some((a) => a.slug === slug);
-      if (isArticle) {
-        return {
-          view: 'article',
-          slug,
-          hadHash: true,
-          canonicalPath: `/articles/${slug}`,
-        };
-      }
-      return {
-        view: 'beginner',
-        slug,
-        hadHash: true,
-        canonicalPath: '/beginner',
-      };
-    }
-    return {
-      view: 'blog',
-      slug: '',
-      hadHash: true,
-      canonicalPath: '/articles',
-    };
-  }
-
-  // Direct tool routing aliases like /fabric-gsm-calculator or /gsm-calculator
-  const normalizedDirectSlug = view === 'gsm-calculator' ? 'fabric-gsm-calculator' : view;
-  const directToolMatch = FABRIC_TOOLS.find((t) => t.slug === normalizedDirectSlug);
-  if (directToolMatch) {
-    return {
-      view: 'tools',
-      slug: directToolMatch.slug,
-      hadHash: true,
-      canonicalPath: `/tools/${directToolMatch.slug}`,
-    };
-  }
-
-  const validViews = [
-    'about',
-    'contact',
-    'blog',
-    'articles',
-    'fabrics',
-    'fabric',
-    'article',
-    'comparisons',
-    'comparison',
-    'beginner',
-    'guides',
-    'timeline',
-    'pakistani',
-    'industry',
-    'textile-industry',
-    'sustainable',
-    'glossary',
-    'resources',
-    'trending',
-    'care',
-    'tools',
-    'fabric-finder',
-    'quiz',
-    'care-symbols',
-    'care-symbol-guide',
-    'privacy-policy',
-    'terms',
-    'disclaimer',
-    'cookie-policy',
-    'editorial-policy',
-    'corrections-policy',
-    'advertising-policy',
-    'partnerships',
-    'advertise',
-    'sitemap',
-  ];
-
-  if (validViews.includes(view)) {
-    const canonicalView = view === 'blog' || view === 'articles' ? 'articles' : view;
-    return {
-      view: view === 'articles' || view === 'blog' ? 'blog' : view,
-      slug,
-      hadHash,
-      canonicalPath: slug ? `/${canonicalView}/${slug}` : `/${canonicalView}`,
-    };
-  }
-
-  return {
-    view: '404',
-    slug: raw,
-    hadHash,
-    canonicalPath: `/${raw}`,
-  };
-}
 
 export default function App() {
   const [currentView, setCurrentView] = useState<string>(() => {
@@ -608,7 +207,8 @@ export default function App() {
     setCurrentView(resolved.view);
     setCurrentSlug(resolved.slug);
     if (resolved.hadHash) {
-      window.history.replaceState(null, '', resolved.canonicalPath);
+      const search = window.location.search || '';
+      window.history.replaceState(null, '', `${resolved.canonicalPath}${search}`);
     }
   };
 
@@ -1336,34 +936,57 @@ export default function App() {
   }, []);
 
   const navigateTo = (view: string, idOrSlug?: string) => {
+    const cleanSlug = (idOrSlug || '').replace(/^\/+|\/+$/g, '').split('#')[0].split('?')[0];
     let targetRoute = view;
-    if (view === 'article' || view === 'blog') {
+    if (view === 'article' || view === 'blog' || view === 'articles') {
       targetRoute = 'articles';
     } else if (view === 'admin-login') {
       targetRoute = 'admin/login';
-    } else if (view === 'collection') {
+    } else if (view === 'collection' || view === 'collections') {
       targetRoute = 'collections';
-    } else if (view === 'page' || view === 'pages') {
+    } else if (view === 'page' || view === 'pages' || view === 'p') {
       targetRoute = 'p';
+    } else if (view === 'fabric-types' || (view === 'fabrics' && cleanSlug)) {
+      targetRoute = 'fabric';
+    } else if (view === 'comparisons' && cleanSlug) {
+      targetRoute = 'comparison';
+    } else if (view === 'tool') {
+      targetRoute = 'tools';
+    } else if (view === 'textile-industry') {
+      targetRoute = 'industry';
+    } else if (view === 'advertise') {
+      targetRoute = 'partnerships';
     }
 
     const internalView =
-      view === 'articles' && idOrSlug
+      (view === 'articles' || view === 'blog' || view === 'article') && cleanSlug
         ? 'article'
-        : view === 'articles' && !idOrSlug
+        : view === 'articles' || view === 'blog' || view === 'article'
           ? 'blog'
-          : view === 'blog'
-            ? 'blog'
-            : view;
+          : view === 'fabric-types' || (view === 'fabrics' && cleanSlug)
+            ? 'fabric'
+            : view === 'comparisons' && cleanSlug
+              ? 'comparison'
+              : view === 'tool'
+                ? 'tools'
+                : view === 'collections'
+                  ? 'collection'
+                  : view === 'pages' || view === 'p'
+                    ? 'page'
+                    : view === 'textile-industry'
+                      ? 'industry'
+                      : view === 'advertise'
+                        ? 'partnerships'
+                        : view;
 
     setCurrentView(internalView);
-    setCurrentSlug(idOrSlug || '');
+    setCurrentSlug(cleanSlug);
 
     const newPath =
       targetRoute === 'home'
         ? '/'
-        : idOrSlug
-          ? `/${targetRoute}/${idOrSlug}`
+        : cleanSlug
+          ? `/${targetRoute}/${cleanSlug}`
           : `/${targetRoute}`;
 
     if (window.location.pathname !== newPath || window.location.hash) {

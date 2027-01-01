@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Globe, 
   Building2, 
@@ -26,6 +26,12 @@ export const GlobalIndustryView: React.FC<GlobalIndustryViewProps> = ({
   const [selectedSlug, setSelectedSlug] = useState<string>(
     initialCountrySlug || GLOBAL_INDUSTRIES[0].slug
   );
+
+  useEffect(() => {
+    if (initialCountrySlug && GLOBAL_INDUSTRIES.some((i) => i.slug === initialCountrySlug)) {
+      setSelectedSlug(initialCountrySlug);
+    }
+  }, [initialCountrySlug]);
 
   const activeIndustry: GlobalIndustryProfile = 
     GLOBAL_INDUSTRIES.find(i => i.slug === selectedSlug) || GLOBAL_INDUSTRIES[0];

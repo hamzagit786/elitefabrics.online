@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { CmsPage } from '../types/cms';
 import { sanitizeRichHtml } from '../utils/htmlSanitizer';
+import { parseInternalHref } from '../utils/routing';
 
 interface CmsPageViewProps {
   page: CmsPage;
@@ -16,11 +17,12 @@ export const CmsPageView: React.FC<CmsPageViewProps> = ({ page, onNavigate }) =>
     if (!anchor) return;
     const href = anchor.getAttribute('href');
     if (!href || href.startsWith('#')) return;
-    if (href.startsWith('/') || href.startsWith('https://elitefabrics.online/')) {
-      e.preventDefault();
-      const cleanPath = href.replace(/^https?:\/\/elitefabrics\.online/, '').replace(/^\//, '');
-      const parts = cleanPath.split('/');
-      onNavigate(parts[0] || 'home', parts[1] || '');
+    if (href.startsWith('/') || /^https?:\/\/(www\.)?elitefabrics\.online(\/|$)/i.test(href)) {
+      const parsed = parseInternalHref(href);
+      if (!parsed.isExternal) {
+        e.preventDefault();
+        onNavigate(parsed.view || 'home', parsed.slug || undefined);
+      }
     }
   };
 

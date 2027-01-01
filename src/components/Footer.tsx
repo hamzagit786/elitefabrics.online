@@ -2,6 +2,7 @@ import React from 'react';
 import { MessageCircle } from 'lucide-react';
 import { CmsPage, GeneralSiteSettings, NavigationItem } from '../types/cms';
 import { DEFAULT_GENERAL_SETTINGS } from '../data/cmsDefaults';
+import { formatDynamicCopyright, parseInternalHref } from '../utils/routing';
 
 interface FooterProps {
   onNavigate: (view: string, idOrSlug?: string) => void;
@@ -17,7 +18,21 @@ export const Footer: React.FC<FooterProps> = ({
   footerPages,
 }) => {
   const brand = siteSettings || DEFAULT_GENERAL_SETTINGS;
-  const customFooterInfo = (navItems || []).filter((i) => i.location === 'footer_info' && i.visible);
+  const BUILTIN_INFO_HREFS = new Set([
+    '/about',
+    '/contact',
+    '/privacy-policy',
+    '/affiliate-disclosure',
+    '/terms',
+    '/editorial-policy',
+    '/advertising-policy',
+    '/disclaimer',
+    '/cookie-policy',
+    '/sitemap',
+  ]);
+  const customFooterInfo = (navItems || []).filter(
+    (i) => i.location === 'footer_info' && i.visible && !BUILTIN_INFO_HREFS.has((i.href || '').trim().replace(/\/+$/, '').toLowerCase())
+  );
   const dynamicPages = (footerPages || []).filter((p) => p.published && p.showInFooter);
 
   const handleLink = (e: React.MouseEvent, view: string, slug?: string) => {
@@ -244,25 +259,26 @@ export const Footer: React.FC<FooterProps> = ({
                 </a>
               </li>
               {customFooterInfo.length > 0 &&
-                customFooterInfo.map((link) => (
-                  <li key={link.id}>
-                    <a
-                      href={link.href}
-                      onClick={(e) => {
-                        if (link.href.startsWith('/p/')) {
-                          handleLink(e, 'page', link.href.replace(/^\/p\//, '').split('/')[0]);
-                        } else if (!/^https?:\/\//i.test(link.href)) {
-                          handleLink(e, link.view || link.href.replace(/^\//, ''), link.slug || undefined);
-                        }
-                      }}
-                      target={link.openInNewTab ? '_blank' : undefined}
-                      rel={link.openInNewTab ? 'noopener noreferrer' : undefined}
-                      className="hover:text-[#F87171] transition-colors"
-                    >
-                      {link.label}
-                    </a>
-                  </li>
-                ))}
+                customFooterInfo.map((link) => {
+                  const parsed = parseInternalHref(link.href, link.view || undefined, link.slug || undefined);
+                  return (
+                    <li key={link.id}>
+                      <a
+                        href={link.href}
+                        onClick={(e) => {
+                          if (!parsed.isExternal && !link.openInNewTab) {
+                            handleLink(e, parsed.view || 'home', parsed.slug || undefined);
+                          }
+                        }}
+                        target={link.openInNewTab ? '_blank' : undefined}
+                        rel={link.openInNewTab ? 'noopener noreferrer' : undefined}
+                        className="hover:text-[#F87171] transition-colors"
+                      >
+                        {link.label}
+                      </a>
+                    </li>
+                  );
+                })}
               {dynamicPages.map((pg) => (
                 <li key={pg.id}>
                   <a
@@ -280,7 +296,7 @@ export const Footer: React.FC<FooterProps> = ({
 
         {/* Bottom Copyright Row (no public admin/seller login link) */}
         <div className="pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-          <p>{brand.copyrightText}</p>
+          <p>{formatDynamicCopyright(brand.copyrightText)}</p>
           <div className="flex items-center gap-4">
             <a
               href="/affiliate-disclosure"

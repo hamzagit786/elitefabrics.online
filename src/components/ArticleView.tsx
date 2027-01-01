@@ -26,6 +26,7 @@ import { ARTICLES } from '../data/articles';
 import { FABRICS } from '../data/fabrics';
 import { FABRIC_COMPARISONS } from '../data/comparisons';
 import { sanitizeRichHtml } from '../utils/htmlSanitizer';
+import { parseInternalHref } from '../utils/routing';
 
 interface ArticleViewProps {
   article: Article;
@@ -62,14 +63,13 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
     if (!href) return;
     // Let on-page jump anchors (e.g. #section-id) work natively
     if (href.startsWith('#')) return;
-    // Internal links
-    if (href.startsWith('/') || href.startsWith('https://elitefabrics.online/')) {
-      e.preventDefault();
-      const cleanPath = href.replace(/^https?:\/\/elitefabrics\.online/, '').replace(/^\//, '');
-      const parts = cleanPath.split('/');
-      const view = parts[0];
-      const slug = parts[1] || '';
-      onNavigate(view, slug);
+    // Internal links (strip query/hash safely so slugs never turn into 404s)
+    if (href.startsWith('/') || /^https?:\/\/(www\.)?elitefabrics\.online(\/|$)/i.test(href)) {
+      const parsed = parseInternalHref(href);
+      if (!parsed.isExternal) {
+        e.preventDefault();
+        onNavigate(parsed.view || 'home', parsed.slug || undefined);
+      }
     }
   };
 
